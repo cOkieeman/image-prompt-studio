@@ -1,16 +1,16 @@
 {
   "name": "image-prompt-studio",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "author": {"name": "cOkieeman"},
-  "description": "A local menu for seven MOSS, Krea 2 and Anima prompt rule profiles.",
+  "description": "Conversational prompt writing, visual revisions and Hub-ready output for MOSS, Krea 2, Anima and optional NovelAI V5 rules.",
   "skills": "./skills/",
   "interface": {
     "displayName": "提示词工作室",
-    "shortDescription": "先选模型和规则，再写词、看图反推或修改提示词",
-    "longDescription": "统一的对话式图像提示词入口，提供三个模型族、七个规则选项；四套内置，三套按需本地导入。",
+    "shortDescription": "口语写词、改光影、调视角、看图反推与 Hub 分栏",
+    "longDescription": "为 MOSS、Krea 2、Anima 和 NovelAI V5 写词、修复与转换。按需参考光色和镜头卡，可为 Soda Prompt Hub 分栏输出。NovelAI V5 规则可在本地按需导入。",
     "developerName": "cOkieeman",
     "category": "Productivity",
     "capabilities": [],
-    "defaultPrompt": "使用 $image-prompt-studio，先告诉我能选择哪些模型、提示词规则和任务。"
+    "defaultPrompt": "使用 $image-prompt-studio，用 Anima 画个雨夜便利店，加点冷暖光，给 Hub 分栏输出。"
   }
 }

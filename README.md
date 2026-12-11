@@ -1,73 +1,66 @@
 # 提示词工作室 · Image Prompt Studio
 
-面向 Codex 的对话式图像提示词插件。调用后先选择 **MOSS、Krea 2 或 Anima**，再选择规则和任务；已经说明模型和内容时可以直接开始。
+在 Codex 和 Antigravity（AGY）里用口语写图像提示词，复制到 Soda Prompt Hub 创作台使用。支持 MOSS、Krea 2、Anima 和按需导入的 NovelAI V5。说清模型和想画的内容，就能直接写词、看图反推、改光影、调视角、修复废图或做跨模型转换。
 
-支持从想法写词、看图反推、扩写改写、失败结果修复、跨模型转换，以及 MOSS 文字与 Layout 排版。使用当前对话模型，不需要另配 LLM API 密钥。
+## Codex / AGY / Soda Prompt Hub 三端使用速查
 
-## 可选规则
+| 在哪里用 | 怎么开始 |
+|---|---|
+| Codex | 调用 `$image-prompt-studio`，说“用 Anima 画个雨夜便利店，加点冷暖光”。只想看看玩法时说“菜单”。 |
+| AGY | 让 Agent 读取仓库里的插件技能入口，再直接说“把视角改成俯视回眸”。可附参考图或原提示词。 |
+| Soda Prompt Hub | 在插件或 Agent 预设的对话里说“给 Hub 分栏输出”，然后把各代码块贴到创作台同名字段。 |
+
+也可以说“画面太平，给我三个光色方向”。每个方案用一句话说明画面效果和核心词，回 `1`、`2` 或 `3` 就能出最终提示词。已经确定题材时，可以直接说“同题给 MOSS 和 NAI5 两版”。
+
+ComfyUI 的输出字段为 **主题与风格 / 正文**，按需补 **负面词 / 后缀与署名**。NovelAI 的输出字段为 **Base Prompt / Character 1..N / UC**，角色提示词按需给出。每栏的代码块可直接复制，ComfyUI 的画幅与参数建议、NovelAI 的画幅与步数建议都放在块外。
+
+[插件技能入口](plugins/image-prompt-studio/skills/image-prompt-studio/SKILL.md) · [光色参考卡](plugins/image-prompt-studio/skills/image-prompt-studio/references/visual-light-color.md) · [二次元镜头与画幅卡](plugins/image-prompt-studio/skills/image-prompt-studio/references/anime-camera-framing.md)
+
+## 模型与规则
 
 | 编号 | 模型 | 规则 | 公开包状态 |
 |---|---|---|---|
-| M1 | MOSS | 官方 Prompt Enhancer | 已内置 |
+| M1 | MOSS | 官方 Prompt Enhancer（默认） | 已内置 |
 | M2 | MOSS | Moeblack 社区专项 | 可选，本地按需导入 |
-| K1 | Krea 2 | 官方轻量扩写 | 已内置 |
+| K1 | Krea 2 | 官方轻量扩写（默认） | 已内置 |
 | K2 | Krea 2 | AI-KSK Prompt Suite | 可选，本地按需导入 |
 | A1 | Anima | AI-KSK Prompt Crafter | 可选，本地按需导入 |
-| A2 | Anima | Yu1Ko 精简与布局 | 已内置 |
+| A2 | Anima | Yu1Ko 精简与布局（默认） | 已内置 |
 | A3 | Anima | 社区 V4 体系，含六个模块 | 已内置 |
+| N1 | NovelAI V5 | NAI5-SKILL | 可选，本地按需导入 |
 
-默认使用 M1、K1、A2；导入更多规则后可用编号或方案名称切换。各上游规则按需读取，不把多份模板叠加。
+可按编号、方案名称或模型名调用。光色与镜头卡只在题目需要时查阅，具体模型规则、媒介和风格以本轮要求为准。[完整方案目录](plugins/image-prompt-studio/skills/image-prompt-studio/references/catalog.md)
 
 ## 安装
 
-在支持插件管理的 Codex CLI 中运行：
+在支持插件管理的 Codex CLI 中运行以下命令。
 
 ```shell
 codex plugin marketplace add cOkieeman/image-prompt-studio
 codex plugin add image-prompt-studio@image-prompt-studio
 ```
 
-然后在新消息或新聊天中检查插件；若应用列表尚未刷新，重启应用。插件显示名为 **提示词工作室**。也可以在应用的插件管理界面中从已添加的市场安装。
+然后在新消息或新聊天中调用 **提示词工作室**。也可以在 Codex 的插件管理界面中从已添加的市场安装。插件使用当前对话模型。生成的提示词可复制到对应生成端，提交生图、训练或修改工作流由单独的请求触发。
 
-## 使用
+## 导入可选规则
 
-```text
-使用 $image-prompt-studio，显示菜单。
-
-用提示词工作室，MOSS，写一个雨夜便利店场景。
-
-A2，Anima Aesthetic，帮我反推这张参考图。
-
-K1，把这段提示词扩写一下，保留人物、服装和构图。
-
-同一个画面，分别给我 MOSS、Krea 2、Anima 三版。
-```
-
-参考图请直接附在消息中。生成结果可复制到 ComfyUI 对应文本条件节点；本插件不会因请求提示词而自动提交生图、训练或修改工作流。
-
-## 可选规则
-
-M2 使用 CC BY-NC-ND 4.0，K2 与 A1 的检查快照没有独立许可证。公开仓库提供其来源与导入器，不捆绑这三套正文。导入后的文件只保存在本地，并被 Git 忽略。
-
-选择一个未导入方案时，插件会从原仓库取得规则。也可以在插件目录内手动运行（Python 3.11+，仅标准库）：
+M2、K2、A1、N1 的正文由原仓库提供，按需导入到本地，导入目录已由 Git 忽略。在插件目录内运行以下命令（Python 3.11+，仅标准库）。
 
 ```shell
 python scripts/import_rulepacks.py --list
-python scripts/import_rulepacks.py M2 K2 A1
+python scripts/import_rulepacks.py N1
 ```
 
-使用 uv 时可以将上述 python 命令替换为 `uv run scripts/import_rulepacks.py ...`。导入器会保留上游文件，不覆盖已有规则，也不执行下载内容。使用条件以各上游声明为准。
+把 `N1` 换成所需方案编号即可，也可以一次传入多个编号。导入器原样保留规则正文及随包的许可声明，已有规则优先保留。使用条件以各上游声明为准。[第三方来源与许可](plugins/image-prompt-studio/THIRD_PARTY_NOTICES.md)
 
 ## 项目结构与校验
 
-- `.agents/plugins/marketplace.json`：GitHub 市场入口。
-- `plugins/image-prompt-studio/`：可安装插件。
-- `skills/image-prompt-studio/`：唯一菜单与路由入口，位于插件目录下。
-- `rulepacks/`：原样保留的第三方规则，位于插件目录下。
+- `.agents/plugins/marketplace.json` 是 Codex 插件市场入口。
+- `plugins/image-prompt-studio/` 是插件目录，其中 `skills/image-prompt-studio/` 提供对话入口与参考卡，`rulepacks/` 保留第三方规则。
 
 ```shell
 python -X utf8 -m unittest discover -s tests -v
 python -X utf8 plugins/image-prompt-studio/rulepacks/moss-image-prompt-enhancer/scripts/test_compile_prompt.py
 ```
 
-源码入口、导入器与打包文件采用 MIT；内置第三方规则保留 Apache-2.0 或 MIT 许可，详见 [第三方来源与许可](plugins/image-prompt-studio/THIRD_PARTY_NOTICES.md)。代码和格式校验不代表已验证出图效果。
+源码入口、导入器与自撰参考卡采用 MIT。内置第三方规则保留 Apache-2.0 或 MIT 许可。[第三方来源与许可](plugins/image-prompt-studio/THIRD_PARTY_NOTICES.md)
