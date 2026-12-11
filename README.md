@@ -66,8 +66,9 @@ python -X utf8 plugins/image-prompt-studio/rulepacks/moss-image-prompt-enhancer/
 ### 网页端与通用 Skill 包导出（Gemini Gem / ChatGPT / Grok / 导入 Skill）
 
 运行以下命令可同时在本地 `dist/` 生成：
-- `dist/web-bundle/`（3 个文件：`00_网页端系统指令.txt`、`01_光色与镜头共享卡.md`、`02_多模型规则精简包.md`，适合 Gemini Gem / ChatGPT Project / Grok）；
-- `dist/image-prompt-studio-skill.zip`（自包含的标准可导入 Skill 压缩包，含 `SKILL.md`、`references/` 与内置 `rulepacks/`，可直接上传到支持“导入 Skill”的平台）：
+- `dist/web-bundle/`（3 个 SFW 纯净文件：`00_网页端系统指令.txt`、`01_光色与镜头共享卡.md`、`02_多模型规则精简包.md`，适合 Gemini Gem / ChatGPT Project / Grok）；
+- `dist/image-prompt-studio-skill-sfw.zip`（纯净 SFW、单 `SKILL.md` 导入包，0 敏感词，适合 Gemini / Claude / ChatGPT）；
+- `dist/image-prompt-studio-skill-full.zip`（完整版导入包，含 `anima-v4` 全部模块，适合 Grok 或宽松平台）：
 
 ```shell
 python -X utf8 plugins/image-prompt-studio/scripts/export_web_bundle.py

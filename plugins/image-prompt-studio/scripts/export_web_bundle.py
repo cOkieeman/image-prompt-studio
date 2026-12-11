@@ -151,13 +151,58 @@ def export_skill_zip(plugin_root: Path, zip_path: Path) -> Path:
     return zip_path
 
 
+def export_full_skill_zip(plugin_root: Path, zip_path: Path) -> Path:
+    """Build a full self-contained Skill ZIP including all bundled rulepacks (with anima-v4)."""
+    skill_dir = plugin_root / "skills" / "image-prompt-studio"
+    rulepacks_dir = plugin_root / "rulepacks"
+    bundled_rulepacks = (
+        "moss-image-prompt-enhancer",
+        "krea-official",
+        "anima-yu1ko",
+        "anima-v4",
+    )
+
+    zip_path.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        for file_path in sorted(skill_dir.rglob("*")):
+            if not file_path.is_file() or "__pycache__" in file_path.parts:
+                continue
+            rel = file_path.relative_to(skill_dir).as_posix()
+            arcname = f"image-prompt-studio/{rel}"
+            if rel == "references/catalog.md":
+                text = file_path.read_text(encoding="utf-8").replace(
+                    "../../../rulepacks/", "../rulepacks/"
+                )
+                archive.writestr(arcname, text.encode("utf-8"))
+            else:
+                archive.write(file_path, arcname)
+
+        for pack_name in bundled_rulepacks:
+            pack_dir = rulepacks_dir / pack_name
+            if not pack_dir.is_dir():
+                continue
+            for file_path in sorted(pack_dir.rglob("*")):
+                if not file_path.is_file() or "__pycache__" in file_path.parts or file_path.suffix == ".pyc":
+                    continue
+                rel = file_path.relative_to(rulepacks_dir).as_posix()
+                archive.write(file_path, f"image-prompt-studio/rulepacks/{rel}")
+
+        archive.writestr(
+            "image-prompt-studio/references/nai5-web-summary.md",
+            NAI5_WEB_SUMMARY.strip() + "\n",
+        )
+
+    return zip_path
+
+
 def main(argv: list[str] | None = None) -> int:
     plugin_root = Path(__file__).resolve().parents[1]
     default_out = plugin_root.parents[1] / "dist" / "web-bundle"
-    default_zip = plugin_root.parents[1] / "dist" / "image-prompt-studio-skill.zip"
+    default_sfw_zip = plugin_root.parents[1] / "dist" / "image-prompt-studio-skill-sfw.zip"
+    default_full_zip = plugin_root.parents[1] / "dist" / "image-prompt-studio-skill-full.zip"
 
     parser = argparse.ArgumentParser(
-        description="Export a 3-file web bundle and an importable Skill ZIP."
+        description="Export a 3-file SFW web bundle plus SFW and Full importable Skill ZIPs."
     )
     parser.add_argument(
         "--out",
@@ -166,17 +211,25 @@ def main(argv: list[str] | None = None) -> int:
         help=f"Output directory for web bundle (default: {default_out})",
     )
     parser.add_argument(
-        "--skill-zip",
+        "--sfw-zip",
         type=Path,
-        default=default_zip,
-        help=f"Output path for importable Skill ZIP (default: {default_zip})",
+        default=default_sfw_zip,
+        help=f"Output path for SFW importable Skill ZIP (default: {default_sfw_zip})",
+    )
+    parser.add_argument(
+        "--full-zip",
+        type=Path,
+        default=default_full_zip,
+        help=f"Output path for Full importable Skill ZIP (default: {default_full_zip})",
     )
     args = parser.parse_args(argv)
     files = export_web_bundle(plugin_root, args.out)
     for file_path in files:
         print(f"Exported: {file_path} ({file_path.stat().st_size} bytes)")
-    skill_zip = export_skill_zip(plugin_root, args.skill_zip)
-    print(f"Exported: {skill_zip} ({skill_zip.stat().st_size} bytes)")
+    sfw_zip = export_skill_zip(plugin_root, args.sfw_zip)
+    print(f"Exported (SFW): {sfw_zip} ({sfw_zip.stat().st_size} bytes)")
+    full_zip = export_full_skill_zip(plugin_root, args.full_zip)
+    print(f"Exported (Full): {full_zip} ({full_zip.stat().st_size} bytes)")
     return 0
 
 

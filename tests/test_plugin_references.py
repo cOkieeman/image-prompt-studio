@@ -137,6 +137,17 @@ class WebBundleExportTests(unittest.TestCase):
                     self.assertNotIn("nsfw", content)
                     self.assertNotIn("hentai", content)
 
+            full_zip = Path(temporary) / "image-prompt-studio-skill-full.zip"
+            module.export_full_skill_zip(PLUGIN, full_zip)
+            self.assertTrue(full_zip.is_file())
+            with zipfile.ZipFile(full_zip, "r") as archive:
+                full_names = set(archive.namelist())
+                self.assertIn("image-prompt-studio/SKILL.md", full_names)
+                self.assertIn("image-prompt-studio/rulepacks/anima-v4/anima-nsfw-prompt/SKILL.md", full_names)
+                catalog_text = archive.read("image-prompt-studio/references/catalog.md").decode("utf-8")
+                self.assertNotIn("../../../rulepacks/", catalog_text)
+                self.assertIn("../rulepacks/", catalog_text)
+
 
 if __name__ == "__main__":
     unittest.main()
