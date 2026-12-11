@@ -105,45 +105,48 @@ def export_web_bundle(plugin_root: Path, output_dir: Path) -> list[Path]:
 
 
 def export_skill_zip(plugin_root: Path, zip_path: Path) -> Path:
-    """Build a self-contained importable Skill ZIP with valid relative links."""
-    skill_dir = plugin_root / "skills" / "image-prompt-studio"
-    rulepacks_dir = plugin_root / "rulepacks"
-    bundled_rulepacks = (
-        "moss-image-prompt-enhancer",
-        "krea-official",
-        "anima-yu1ko",
-        "anima-v4",
+    """Build a clean, SFW, single-SKILL.md importable Skill ZIP for web platforms."""
+    references = plugin_root / "skills" / "image-prompt-studio" / "references"
+    rulepacks = plugin_root / "rulepacks"
+
+    light_color = (references / "visual-light-color.md").read_text(encoding="utf-8").strip()
+    camera_framing = (references / "anime-camera-framing.md").read_text(encoding="utf-8").strip()
+    reverse = (references / "reverse.md").read_text(encoding="utf-8").strip()
+
+    moss_skill = strip_frontmatter(
+        (rulepacks / "moss-image-prompt-enhancer" / "SKILL.md").read_text(encoding="utf-8")
+    ).strip()
+    krea_guide = (rulepacks / "krea-official" / "GUIDE.md").read_text(encoding="utf-8").strip()
+    anima_skill = strip_frontmatter(
+        (rulepacks / "anima-yu1ko" / "SKILL.md").read_text(encoding="utf-8")
+    ).strip()
+
+    portable_skill_md = (
+        "---\n"
+        "name: image-prompt-studio\n"
+        "description: 图像提示词工作室。用于为 MOSS、Krea 2、Anima、NovelAI V5（NAI5）口语写词、零脑力出方案、改光影、调视角、看图反推、修复废图、跨模型转换及给 Soda Prompt Hub 分栏出词。\n"
+        "---\n\n"
+        + SYSTEM_PROMPT.replace("`01_光色与镜头共享卡.md`", "`references/visual-light-color.md`、`references/anime-camera-framing.md` 与 `references/reverse.md`")
+        .replace("`02_多模型规则精简包.md`", "`references/model-rules.md`")
+        .strip()
+        + "\n"
     )
+
+    models_content = "\n\n---\n\n".join([
+        "# 多模型提示词规则（MOSS / Krea 2 / Anima / NAI5）\n\n> 每次任务只按目标模型选用对应章节，不叠加不同模型的强制前缀、负面词或模板。",
+        "## M1 — MOSS 官方规则\n\n" + moss_skill,
+        "## K1 — Krea 2 官方规则\n\n" + krea_guide,
+        "## A2 — Anima Yu1Ko 规则\n\n" + anima_skill,
+        NAI5_WEB_SUMMARY.strip(),
+    ])
 
     zip_path.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-        for file_path in sorted(skill_dir.rglob("*")):
-            if not file_path.is_file() or "__pycache__" in file_path.parts:
-                continue
-            rel = file_path.relative_to(skill_dir).as_posix()
-            arcname = f"image-prompt-studio/{rel}"
-            if rel == "references/catalog.md":
-                text = file_path.read_text(encoding="utf-8").replace(
-                    "../../../rulepacks/", "../rulepacks/"
-                )
-                archive.writestr(arcname, text.encode("utf-8"))
-            else:
-                archive.write(file_path, arcname)
-
-        for pack_name in bundled_rulepacks:
-            pack_dir = rulepacks_dir / pack_name
-            if not pack_dir.is_dir():
-                continue
-            for file_path in sorted(pack_dir.rglob("*")):
-                if not file_path.is_file() or "__pycache__" in file_path.parts or file_path.suffix == ".pyc":
-                    continue
-                rel = file_path.relative_to(rulepacks_dir).as_posix()
-                archive.write(file_path, f"image-prompt-studio/rulepacks/{rel}")
-
-        archive.writestr(
-            "image-prompt-studio/references/nai5-web-summary.md",
-            NAI5_WEB_SUMMARY.strip() + "\n",
-        )
+        archive.writestr("image-prompt-studio/SKILL.md", portable_skill_md.encode("utf-8"))
+        archive.writestr("image-prompt-studio/references/visual-light-color.md", (light_color + "\n").encode("utf-8"))
+        archive.writestr("image-prompt-studio/references/anime-camera-framing.md", (camera_framing + "\n").encode("utf-8"))
+        archive.writestr("image-prompt-studio/references/reverse.md", (reverse + "\n").encode("utf-8"))
+        archive.writestr("image-prompt-studio/references/model-rules.md", (models_content + "\n").encode("utf-8"))
 
     return zip_path
 
