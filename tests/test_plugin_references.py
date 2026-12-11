@@ -82,5 +82,39 @@ class PluginManifestTests(unittest.TestCase):
         self.assertEqual(codex["version"], portable["version"])
 
 
+class WebBundleExportTests(unittest.TestCase):
+    def test_export_web_bundle_creates_three_clean_files(self):
+        import importlib.util
+        import tempfile
+
+        script = PLUGIN / "scripts" / "export_web_bundle.py"
+        spec = importlib.util.spec_from_file_location("export_web_bundle", script)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+
+        with tempfile.TemporaryDirectory() as temporary:
+            out_dir = Path(temporary) / "web-bundle"
+            files = module.export_web_bundle(PLUGIN, out_dir)
+            self.assertEqual(len(files), 3)
+            names = [f.name for f in files]
+            self.assertEqual(
+                names,
+                [
+                    "00_网页端系统指令.txt",
+                    "01_光色与镜头共享卡.md",
+                    "02_多模型规则精简包.md",
+                ],
+            )
+            sys_prompt = files[0].read_text(encoding="utf-8")
+            self.assertNotIn("import_rulepacks.py", sys_prompt)
+            self.assertNotIn("../../../rulepacks", sys_prompt)
+            self.assertIn("Soda Prompt Hub", sys_prompt)
+            shared = files[1].read_text(encoding="utf-8")
+            self.assertIn("物理光源与色偏", shared)
+            self.assertIn("四维镜头词表", shared)
+            models = files[2].read_text(encoding="utf-8")
+            self.assertIn("NAI5", models)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -63,4 +63,12 @@ python -X utf8 -m unittest discover -s tests -v
 python -X utf8 plugins/image-prompt-studio/rulepacks/moss-image-prompt-enhancer/scripts/test_compile_prompt.py
 ```
 
+### 网页端导出（Gemini Gem / ChatGPT Project / Grok）
+
+运行以下命令可在本地 `dist/web-bundle/` 生成 3 个纯净文件（`00_网页端系统指令.txt`、`01_光色与镜头共享卡.md`、`02_多模型规则精简包.md`），直接粘贴系统指令并上传两份 Markdown 知识文件即可使用：
+
+```shell
+python -X utf8 plugins/image-prompt-studio/scripts/export_web_bundle.py
+```
+
 源码入口、导入器与自撰参考卡采用 MIT。内置第三方规则保留 Apache-2.0 或 MIT 许可。[第三方来源与许可](plugins/image-prompt-studio/THIRD_PARTY_NOTICES.md)

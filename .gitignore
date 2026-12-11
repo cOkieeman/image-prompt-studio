@@ -11,3 +11,4 @@ plugins/image-prompt-studio/rulepacks/krea2-prompt-suite/
 plugins/image-prompt-studio/rulepacks/anima-prompt-crafter/
 plugins/image-prompt-studio/rulepacks/nai5-skill/
 plugins/image-prompt-studio/rulepacks/.import-*/
+dist/
