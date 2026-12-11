@@ -63,9 +63,11 @@ python -X utf8 -m unittest discover -s tests -v
 python -X utf8 plugins/image-prompt-studio/rulepacks/moss-image-prompt-enhancer/scripts/test_compile_prompt.py
 ```
 
-### 网页端导出（Gemini Gem / ChatGPT Project / Grok）
+### 网页端与通用 Skill 包导出（Gemini Gem / ChatGPT / Grok / 导入 Skill）
 
-运行以下命令可在本地 `dist/web-bundle/` 生成 3 个纯净文件（`00_网页端系统指令.txt`、`01_光色与镜头共享卡.md`、`02_多模型规则精简包.md`），直接粘贴系统指令并上传两份 Markdown 知识文件即可使用：
+运行以下命令可同时在本地 `dist/` 生成：
+- `dist/web-bundle/`（3 个文件：`00_网页端系统指令.txt`、`01_光色与镜头共享卡.md`、`02_多模型规则精简包.md`，适合 Gemini Gem / ChatGPT Project / Grok）；
+- `dist/image-prompt-studio-skill.zip`（自包含的标准可导入 Skill 压缩包，含 `SKILL.md`、`references/` 与内置 `rulepacks/`，可直接上传到支持“导入 Skill”的平台）：
 
 ```shell
 python -X utf8 plugins/image-prompt-studio/scripts/export_web_bundle.py

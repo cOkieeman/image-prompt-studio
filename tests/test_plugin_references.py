@@ -115,6 +115,21 @@ class WebBundleExportTests(unittest.TestCase):
             models = files[2].read_text(encoding="utf-8")
             self.assertIn("NAI5", models)
 
+            import zipfile
+
+            zip_path = Path(temporary) / "image-prompt-studio-skill.zip"
+            module.export_skill_zip(PLUGIN, zip_path)
+            self.assertTrue(zip_path.is_file())
+            with zipfile.ZipFile(zip_path, "r") as archive:
+                names = set(archive.namelist())
+                self.assertIn("image-prompt-studio/SKILL.md", names)
+                self.assertIn("image-prompt-studio/references/visual-light-color.md", names)
+                self.assertIn("image-prompt-studio/references/anime-camera-framing.md", names)
+                self.assertIn("image-prompt-studio/rulepacks/moss-image-prompt-enhancer/SKILL.md", names)
+                catalog_text = archive.read("image-prompt-studio/references/catalog.md").decode("utf-8")
+                self.assertNotIn("../../../rulepacks/", catalog_text)
+                self.assertIn("../rulepacks/", catalog_text)
+
 
 if __name__ == "__main__":
     unittest.main()
