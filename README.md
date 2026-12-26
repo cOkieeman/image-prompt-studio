@@ -1,41 +1,97 @@
 # 提示词工作室 · Image Prompt Studio
 
-发一句画面、一张图，或者把写到一半的词贴过来。工作室用中文和你讨论，给出能直接粘贴的提示词。
+![秋天的木桥上，林翩翩提着裙摆往前走，身后一队白鹅紧紧跟着她](docs/images/bridge.jpg)
 
-## 开场和设置
+我挺喜欢这张里最后那只鹅的。前面的都走得好好的，就它张着翅膀，像是快跟不上了。
 
-单独打开时展示六项主要功能。本机首次使用先选一次默认设置，完成后继续原题。新窗口沿用已保存偏好。说“设置”打开 Codex 原生选择，先选快速或批量，再一起调整模型、画幅、输出与每个画面的版数。提交保存，取消保持原值。说“查看当前设置”只查看。
+平时想画点什么，脑子里往往就这么一个小细节。至于人该放多大、镜头摆在哪儿、换个模型这段词得怎么写，我想留到聊的时候再决定。
 
-## 公开资料与个人连接
+所以做了这个工作室。你用中文说想法，它帮你写成能直接贴进生图工具的提示词。图出来了，也可以拿回来接着聊。
 
-直接发题目就能写词。普通场景不联网，不查磁盘或本机服务。辨认公开角色、特定时期的造型或画风时，先复用已确认的信息，再按需查询 AnimaDex、Krea2 Character Catalog、MOSS-Image Character Catalog 或更衣人偶。只用必要的公开名称，不上传私人资料。要求离线或查不到时仍能写词。
+[装到 Codex](#安装) · [在网页上用](#网页版) · [模型和写法](#模型与规则)
 
-在本机插件里说“连接配方库”并附上目录、“查看连接”或“断开配方库”。连接只对明确指定的来源生效。旧版没有授权记录的路径会保留，默认停用。断开不删除原始资料，旧索引不再参与查询。仅要求 Hub 分栏不会连接服务。网页和便携版没有本地资料时同样可用。
+## 我想躲在冷柜里
 
-## 从一句话开始
+| 站在过道里看她 | 躲在酸奶后面看她 |
+| :---: | :---: |
+| ![从过道俯看林翩翩蹲在冷柜前挑酸奶](docs/images/aisle.jpg) | ![从冷柜隔板下向外看，林翩翩正伸手拿镜头前的草莓酸奶](docs/images/shelf.jpg) |
 
-| 你说 | 工作室怎么接 |
-|---|---|
-| ⚡ “MOSS，末班渡轮开走了，码头只剩一辆自行车” | 直接给成稿。 |
-| 🎲 “夏天快结束了，帮我想三个拍法” | 给三个能看出区别的画面，回 `2` 选一个，也可以说“2 的光，3 的机位”。 |
-| 🖼️ “借图一的光、图二的构图，衣服用我的” | 按各张图的用途写成一套词。 |
-| 📦 “同一个码头，清晨、正午、雨夜各写一版” | 三套完整词分别编号。“② 镜头再低些”只改第二版，下一句“再暗一点”接着改它。 |
+这两张都是之前用 Krea 2 跑的。后来测看图反推，我把左图发给一个新对话，没给原词，只问了一句。
 
-## Codex / AGY / Soda Prompt Hub 三端使用速查
+> 我本来想让人感觉自己就躲在冷柜里面，哪里出了问题？
 
-- **Codex** 直接说 `$image-prompt-studio` 加需求。只唤起工作室时显示开场卡。说“查看规则”可查模型方案和可选包。
-- **Antigravity（AGY）** 让 Agent 读取 [技能入口](plugins/image-prompt-studio/skills/image-prompt-studio/SKILL.md)，然后照常发图、写词或接着改。
-- **Soda Prompt Hub** 说“给 Hub 分栏”。ComfyUI 按 **主题与风格 / 正文** 输出，按需补 **负面词 / 后缀与署名**。NovelAI 用 **Base Prompt / Character 1..N / UC**。每栏都能单独复制，说“只改正文”只会拿到需要替换的完整一栏。
+它先注意到了价签。左图能看清整排朝向顾客的价签，还能从上面看到好几层酸奶盖。拍照的人显然也蹲在过道里。
 
-## 快速和批量分别记住
+再把右图发过去，它觉得机位对了，但中间的空隙太宽，像是特意给摄影机腾了个位置。它建议把右边那摞酸奶往镜头前挪一点，挡住一部分肩膀和头发。
 
-说“查看当前设置”可以查看两套偏好。直接说“以后快速用 Anima，竖版，给 Hub”或“批量默认每题两版”就能分别保存。想临时换比例就说“这次横版”。说“恢复快速默认”可单独重置快速设置。
+这次它给了我一个挺好用的判断办法。
 
-本机插件通过 Python 3.11+ 标准库读写 `~/.image-prompt-studio/preferences.json`。偏好文件只在明确保存或重置时写入，只含模型方案、输出格式、画幅和版数。网页、独立 Skill 包和无法执行脚本的宿主只沿用当前对话偏好。
+> 把人物遮住，光看画面四周，依然能感觉自己藏在冷柜里。
 
-[光色参考卡](plugins/image-prompt-studio/skills/image-prompt-studio/references/visual-light-color.md) · [二次元镜头与画幅卡](plugins/image-prompt-studio/skills/image-prompt-studio/references/anime-camera-framing.md)
+你也可以直接说「只借右图的光和笔触，人物、衣服、场景都不要」。找不到原词也能聊，光凭画面猜不出确切的 LoRA、权重和种子。
+
+## 同一题，换三种写法
+
+《一剑听雪》这组固定了角色、种子和画风配方，换了三份提示词。点图可以放大看。
+
+| K1 · 官方轻量扩写 | K2 · 社区写法 | 两套写法混用 |
+| :---: | :---: | :---: |
+| ![林翩翩在雪中平举长剑，剑尖伸出画面左侧](docs/images/snow-k1.jpg) | ![林翩翩垂下剑尖，长发和衣摆向右飘起](docs/images/snow-k2.jpg) | ![林翩翩压低身形，剑尖贴近雪地，头顶大幅留白](docs/images/snow-mix.jpg) |
+
+我会留下中间这张。剑尖沉下去，头发却还在往后飞，像是她刚停住，风还没停。
+
+想接着改，可以就说一句「留第二张的姿势，剑尖再低一点，别碰到雪」。要是这组有六张，其他五张照旧。
+
+上面的六张图都是林翩翩的 Krea 2 实测图，用了自己的角色和画风素材。仓库里只放了展示图。你可以用自己的角色，也可以从一句「夏天快结束了，帮我想三个拍法」开始。
+
+## 安装
+
+在支持插件管理的 Codex CLI 里运行这两行。
+
+```shell
+codex plugin marketplace add cOkieeman/image-prompt-studio
+codex plugin add image-prompt-studio@image-prompt-studio
+```
+
+打开新对话，选「提示词工作室」，或者直接输入下面这句。
+
+> $image-prompt-studio 夏天快结束了，想画最后一天营业的露天泳池。给我三个拍法，先不跑图。
+
+第一次会让你选默认模型、画幅和版数，选完接着写刚才那题。以后想换默认值，说「设置」就能再打开。快速写词和批量写词各存一套。
+
+写词用的是当前对话模型。电脑上没装 ComfyUI 也可以用，复制到你平时画图的网站就行。
+
+## 网页版
+
+如果平时用 ChatGPT、Gemini 或 Grok，下载仓库源码，在根目录用 Python 3.11 或更高版本运行一次。
+
+```shell
+python -X utf8 plugins/image-prompt-studio/scripts/export_web_bundle.py
+```
+
+打开生成的 `dist/web-bundle/`，把 `00_网页端系统指令.txt` 的内容贴进项目指令，把 `01` 和 `02` 开头的两个 Markdown 文件作为参考资料上传。之后直接发题目或贴图。
+
+支持导入 Skill 的平台也可以试试 `dist/` 下的 `image-prompt-studio-skill-sfw.zip` 和 `image-prompt-studio-skill-full.zip`。网页包使用 SFW 规则，Full 包包含 Anima V4 的全部模块。
+
+## 下次还记得吗？
+
+默认只记得这段对话。在桌面版说「开启创作记忆」，工作室才会在本机保存之后的创意摘要和反馈。
+
+「这次把背景压暗一点」只改这张。「以后尽量给我留一块干净的空白」会记成偏好。比如你连续夸了两张返图里的橘红色，它下次会考虑用。夸构思、夸提示词和夸成图会分开记，同一张图里同一个细节夸两遍也只算一次。
+
+想知道它记了什么，直接说「查看创作记忆」。可以让它「忘掉第 2 条」。关闭会保留记录、暂停读写，清空会删除本地记录并关闭。档案是明文摘要，换平台时说「带走档案」，检查后再贴到新对话里。导出过的副本要自己保管。
+
+## 有自己的素材库
+
+说「扫描本地」可以先看候选路径，选中才连接。也可以直接说「连接配方库」并附上目录。「查看连接」能查到现在用着哪些库，「断开配方库」会停用对应索引，原文件还在。
+
+普通写词不会主动翻本机资料。需要核对公开角色的造型时，会按需查公开法典。想离线写，直接说「这次别联网」。
+
+用 Soda Prompt Hub 时，说「给 Hub 分栏」就能分开复制画风和正文，NovelAI 会拆成 Base Prompt、角色栏和 UC。只要分栏无需连接 Hub。用 Antigravity 可以让 Agent 先读[技能入口](plugins/image-prompt-studio/skills/image-prompt-studio/SKILL.md)。
 
 ## 模型与规则
+
+[光色参考卡](plugins/image-prompt-studio/skills/image-prompt-studio/references/visual-light-color.md) · [镜头与画幅](plugins/image-prompt-studio/skills/image-prompt-studio/references/anime-camera-framing.md)
 
 | 编号 | 模型 | 规则 | 公开包状态 |
 |---|---|---|---|
@@ -50,20 +106,9 @@
 
 可按编号、方案名称或模型名调用。光色与镜头卡只在题目需要时查阅，具体模型规则、媒介和风格以本轮要求为准。[完整方案目录](plugins/image-prompt-studio/skills/image-prompt-studio/references/catalog.md)
 
-## 安装
-
-在支持插件管理的 Codex CLI 中运行以下命令。
-
-```shell
-codex plugin marketplace add cOkieeman/image-prompt-studio
-codex plugin add image-prompt-studio@image-prompt-studio
-```
-
-然后在新消息或新聊天中调用 **提示词工作室**。也可以在 Codex 的插件管理界面中从已添加的市场安装。插件使用当前对话模型。生成的提示词可复制到对应生成端，提交生图、训练或修改工作流由单独的请求触发。
-
 ## 导入可选规则
 
-M2、K2、A1、N1 的正文由原仓库提供，按需导入到本地，导入目录已由 Git 忽略。在插件目录内运行以下命令（Python 3.11+，仅标准库）。
+M2、K2、A1、N1 的正文由原仓库提供，按需导入到本地，导入目录已由 Git 忽略。在 `plugins/image-prompt-studio/` 目录内运行以下命令（Python 3.11+，仅标准库）。
 
 ```shell
 python scripts/import_rulepacks.py --list
@@ -80,17 +125,6 @@ python scripts/import_rulepacks.py N1
 ```shell
 python -X utf8 -m unittest discover -s tests -v
 python -X utf8 plugins/image-prompt-studio/rulepacks/moss-image-prompt-enhancer/scripts/test_compile_prompt.py
-```
-
-### 网页端与通用 Skill 包导出（Gemini Gem / ChatGPT / Grok / 导入 Skill）
-
-运行以下命令可同时在本地 `dist/` 生成：
-- `dist/web-bundle/`（3 个 SFW 纯净文件：`00_网页端系统指令.txt`、`01_光色与镜头共享卡.md`、`02_多模型规则精简包.md`，适合 Gemini Gem / ChatGPT Project / Grok）；
-- `dist/image-prompt-studio-skill-sfw.zip`（纯净 SFW、单 `SKILL.md` 导入包，0 敏感词，适合 Gemini / Claude / ChatGPT）；
-- `dist/image-prompt-studio-skill-full.zip`（完整版导入包，含 `anima-v4` 全部模块，适合 Grok 或宽松平台）：
-
-```shell
-python -X utf8 plugins/image-prompt-studio/scripts/export_web_bundle.py
 ```
 
 源码入口、导入器与自撰参考卡采用 MIT。内置第三方规则保留 Apache-2.0 或 MIT 许可。[第三方来源与许可](plugins/image-prompt-studio/THIRD_PARTY_NOTICES.md)

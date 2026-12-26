@@ -244,7 +244,7 @@ def edition(path, value=None):
 def startup(path=PREFERENCES):
     profiles = read_preferences(path)
     first = not path.exists() or not json.loads(path.read_text(encoding="utf-8"))
-    return dict(edition=edition(path), first_use=first, next_action="request_user_input_async" if first else "resume_original_request",
+    return dict(memory_enabled=(path.parent/"creative.enabled").is_file(), edition=edition(path), first_use=first, next_action="request_user_input_async" if first else "resume_original_request",
                 form=native_form() if first else None, profiles=None if first else profiles)
 
 
@@ -312,6 +312,7 @@ def main(argv: list[str] | None = None, *, path: Path = PREFERENCES) -> int:
         if args.command == "settings":
             print(settings_card(read_preferences(path)))
             print("规则版本", edition(path))
+            print("创作记忆", "已开启" if (path.parent/"creative.enabled").is_file() else "仅当前会话")
             return 0
 
         if args.command == "reset":

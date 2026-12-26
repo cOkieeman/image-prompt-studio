@@ -41,6 +41,7 @@ def portable_instructions(skill_dir: Path, edition: str) -> str:
     opening, local = entry.split("\n## 本机入口与设置\n", 1)
     delivery = local[local.index("## 交付与 Soda Prompt Hub 分栏"):]
     card = (skill_dir / "references/welcome.md").read_text(encoding="utf-8").strip()
+    card = card.split("桌面版还可说")[0].rstrip()
     card = card.replace("{quick}", "自动选模型 · 按模型排版 · 画幅随构图 · 1 版")
     if edition == "web":
         opening = strip_frontmatter(opening)
