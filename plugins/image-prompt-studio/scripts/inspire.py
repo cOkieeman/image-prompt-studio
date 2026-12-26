@@ -1049,6 +1049,8 @@ def main():
     p.add_argument("--reference-source", help="Local base image model for NAI or MJ")
     p.add_argument("--same-outfit", action="store_true")
     p.add_argument("--independent", action="store_true", help="Prioritize visual fit for a fresh concept")
+    p.add_argument("--series", default="")
+    p.add_argument("--no-memory", action="store_true")
     p.add_argument("--brief", action="store_true")
     p.add_argument("--profile", action="store_true", help="Only show the local character card")
     p.add_argument("--subject", default="", help="Local character or style name")
@@ -1147,6 +1149,16 @@ def main():
         args.keywords = " ".join((args.keywords, args.subject, args.public_name, *args.alias,
                                   cues["alias"], cues["name"], args.work or cues["work"],args.era or cues["era"])).strip()
         result = discover(args, paths, HOME)
+        if ("intent" in result and not args.profile and not args.no_memory
+                and not re.search(r"不查(?:任何)?[庫库]|完全自由发挥|完全自由發揮|别记|別記|不要记|不要記|不记住|不記住|不留记录|不留紀錄|禁用检索|禁用檢索|(?:不用|不读|不讀|不要用|别用|別用|不查|忽略|跳过|跳過).{0,5}(?:记忆|記憶|档案|檔案|本地|本机|本機|偏好)", args.query)):
+            from creative_memory import recall
+            try:
+                notes = recall(HOME, args.subject or (result.get("profile") or {}).get("name",""),
+                               target, args.series)
+                if notes:
+                    result.get("brief",result)["creative_memory"] = notes
+            except (ValueError, OSError):
+                result["memory_error"] = "档案读取失败，原文件保留，本次不使用"
         if "intent" not in result:
             print(json.dumps(result, ensure_ascii=False))
             return

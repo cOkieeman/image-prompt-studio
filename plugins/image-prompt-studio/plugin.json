@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "image-prompt-studio",
-  "version": "0.8.4",
+  "version": "0.9.0",
   "author": {"name": "cOkieeman", "url": "https://github.com/cOkieeman"},
   "homepage": "https://github.com/cOkieeman/image-prompt-studio",
   "repository": "https://github.com/cOkieeman/image-prompt-studio",
@@ -10,8 +10,8 @@
     "com.openai": {
       "interface": {
         "displayName": "提示词工作室",
-        "shortDescription": "一句话写词，按需查公开法典，策划系列并按编号续改",
-        "longDescription": "发一句画面或拖一张图。需要时查公开角色、服装和画风资料，个人库由你主动连接。支持整组策划和局部续改。想挑方向就说「抽卡」，选中后可以直接说「第二版更近一点」。支持 MOSS、Krea 2、Anima、NAI5 和 Soda Prompt Hub 分栏，快速与批量可分别设默认值。",
+        "shortDescription": "写词、看图诊断、提取画风与可选创作记忆",
+        "longDescription": "发一句画面或拖一张图。需要时查公开角色、服装和画风资料，个人库由你主动连接。贴图即可诊断，支持带走档案和可选的本地创作记忆。支持整组策划和局部续改。想挑方向就说「抽卡」，选中后可以直接说「第二版更近一点」。支持 MOSS、Krea 2、Anima、NAI5 和 Soda Prompt Hub 分栏，快速与批量可分别设默认值。",
         "developerName": "cOkieeman",
         "category": "Productivity",
         "capabilities": [],
