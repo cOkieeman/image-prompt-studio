@@ -129,6 +129,19 @@ def native_form(mode=None, profile=None):
     ]}
 
 
+def check_visual(blocks, shot, action, cue):
+    issues = []
+    for i, block in enumerate(blocks, 1):
+        body = " ".join(block.lower().split())
+        for key, term in (("镜位",shot), ("主动作",action), ("可见证据",cue)):
+            if not term or not term.strip() or " ".join(term.lower().split()) not in body:
+                issues.append(f"{i} 缺{key}")
+        if shot and re.search(r"extreme wide|extreme long|distant (?:wide )?shot", shot, re.I) and re.search(
+                r"extreme close.up|macro shot|close.up portrait", body):
+            issues.append(f"{i} 远景与特写冲突")
+    return issues
+
+
 def check_prompts(blocks, count, prefix, style, trigger, require=(), forbid=()):
     if not isinstance(blocks, list) or not all(isinstance(x, str) for x in blocks):
         raise ValueError("请输入独立提示词的 JSON 数组")
@@ -210,22 +223,43 @@ def scan_local(home, desktop=None):
     return dict(candidates=found, questions=questions, active=sorted(active), warnings=warnings)
 
 
+def edition(path, value=None):
+    file = path.with_name("edition.txt")
+    if value is not None:
+        if value not in ("full", "sfw"):
+            raise ValueError("未知规则版本")
+        file.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile("w", dir=file.parent, delete=False, encoding="utf8") as tmp:
+            tmp.write(value)
+        os.replace(tmp.name, file)
+    try:
+        name = file.read_text(encoding="utf8").strip()
+    except FileNotFoundError:
+        return "full"
+    if name not in ("full", "sfw"):
+        raise ValueError("版本设置损坏，请重新选择 Full 或 SFW")
+    return name
+
+
 def startup(path=PREFERENCES):
     profiles = read_preferences(path)
     first = not path.exists() or not json.loads(path.read_text(encoding="utf-8"))
-    return dict(first_use=first, next_action="request_user_input_async" if first else "resume_original_request",
+    return dict(edition=edition(path), first_use=first, next_action="request_user_input_async" if first else "resume_original_request",
                 form=native_form() if first else None, profiles=None if first else profiles)
 
 
 def main(argv: list[str] | None = None, *, path: Path = PREFERENCES) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command")
+    commands.add_parser("edition").add_argument("value", nargs="?", type=str.lower, choices=("full","sfw"))
     commands.add_parser("startup", help="检查首次使用并返回开场与原生设置问题")
     check = commands.add_parser("check")
     check.add_argument("--count", type=int, required=True)
     check.add_argument("--prefix", required=True)
     check.add_argument("--style", required=True)
     check.add_argument("--trigger", default="")
+    for field in ("--shot","--action","--cue"):
+        check.add_argument(field)
     for flag in ("--require", "--forbid"):
         check.add_argument(flag, action="append", default=[])
     local = commands.add_parser("local")
@@ -251,15 +285,23 @@ def main(argv: list[str] | None = None, *, path: Path = PREFERENCES) -> int:
             return 0
         if args.command == "check":
             import sys
-            issues = check_prompts(json.load(sys.stdin), args.count, args.prefix, args.style, args.trigger, args.require, args.forbid)
+            blocks = json.load(sys.stdin)
+            issues = check_prompts(blocks, args.count, args.prefix, args.style, args.trigger, args.require, args.forbid)
+            if any(x is not None for x in (args.shot,args.action,args.cue)):
+                issues.extend(check_visual(blocks, args.shot, args.action, args.cue))
             print(json.dumps(issues, ensure_ascii=False))
             return int(bool(issues))
         if args.command == "local":
             result = scan_local(path.parent, args.desktop) if args.scan else local_form()
             print(json.dumps(result, ensure_ascii=False))
             return 0
+        if args.command == "edition":
+            print(edition(path, args.value))
+            return 0
         if args.command == "startup":
             state = startup(path)
+            if not state["first_use"]:
+                state["writing"] = "Krea 2 正式稿每轮先 scripts/inspire.py 原句 --brief --model K1 --subject 角色名 --pick-character 已选主名，未选省略该项。先读 brief.recipes 看图选配方并贴图，按 quality_prefix 开头，交付前执行 studio.py check --shot 镜位原文 --action 动作原文 --cue 可见证据原文。续写沿用角色，局改锁配方。"
             state["welcome"] = WELCOME.read_text(encoding="utf-8").strip()
             print(json.dumps(state, ensure_ascii=False))
             return 0
@@ -269,6 +311,7 @@ def main(argv: list[str] | None = None, *, path: Path = PREFERENCES) -> int:
             return 0
         if args.command == "settings":
             print(settings_card(read_preferences(path)))
+            print("规则版本", edition(path))
             return 0
 
         if args.command == "reset":

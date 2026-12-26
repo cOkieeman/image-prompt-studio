@@ -472,6 +472,8 @@ def number(value):
 
 def route(query, previous=None):
     """Hints for the conversation agent. Explicit intent always wins."""
+    if re.search(r"^(?:刚才|剛才|上面|上一|前一|这|這|那)(?:的)?(?:那|这|這|一)?[张張幅版].{0,6}(?:只改|只换|只換|改成|换成|換成)", query.strip()):
+        return dict(mode="revise", targets=[previous] if previous else [], body_only=True)
     targets = [int(x) if x.isdecimal() else ord(x)-ord("①")+1 for x in re.findall("[①-⑳]", query)]
     targets += [number(n) for n in re.findall(r"第\s*("+NUM+r")\s*[張张版幅]", query)]
     count = re.search("("+NUM+r")\s*[張张幅]", query)
@@ -848,6 +850,86 @@ def base_route(target, source, profile, method=None, supplied=False, same_outfit
     return plan
 
 
+def shot_direction(query, intent, independent=False):
+    if intent.get("mode") == "revise" and not independent:
+        return "局改只动指定变量，保留原动作、镜位、道具位置和配方。"
+    focus = "把情绪落实为正在发生的动作、受力点和可见后果，遮住标题也能看懂。"
+    if re.search("远景|遠景|遠一點|远一点|小小|全景",query):
+        focus = "缩到缩略图检查轮廓、明暗和环境尺度，用明显的身体方向代替微表情。"
+    elif re.search("情绪|情緒|忍|哭|心虚|心虛|紧张|緊張",query):
+        focus = "让眼神指向正在处理的物件，抓动作受阻的那一瞬；脸与关键接触点都要看清。"
+    elif re.search("搞笑|好笑|喜剧|喜劇|滑稽",query):
+        focus = "让身体反应与画面中明确可见的意外形成反差，不靠解释笑点。"
+    return ("独立构图，重新选配方和道具。" if independent else "对照上两镜，改变景别、视角、前景关系至少两项。") + focus
+
+
+def writing_brief(rows, model, query, card, lock=None, limit=3, explore=""):
+    """Resolve recipe stacks before ranking. Reject wrong characters and broken components."""
+    prefix = "masterpiece, best quality, high detail" if family(model) == "krea2" else None
+    result = dict(quality_prefix=prefix, recipes=[], check="studio.py check")
+    if card and (card.get("form") or card.get("error")):
+        return dict(result, choose=card)
+    selected = {x["name"] for x in (card or {}).get("candidates", [])}
+    lookup = links(rows)
+    ranked = []
+    terms = tokens(query) | {norm(query)}
+    visual = tokens(explore) - tokens((card or {}).get("name",""))
+    for r in rows:
+        if r["kind"] != "recipe" or family(r.get("base_model")) != family(model) or r.get("exclude"):
+            continue
+        if lock and lock not in (r.get("title"), r.get("id"), r["stem"]):
+            continue
+        stack, characters = [], set()
+        for x in r["loras"]:
+            if x.get("exclude") or x.get("isDeleted") or x.get("strength")==0:
+                continue
+            _, target = resolve(x, lookup, model)
+            if not target or x.get("strength") is None or (x.get("hash") and not target.get("sha256")):
+                break
+            if re.search("character|角色|人物", target.get("category",""),re.I) or "character" in (target.get("tags") or []):
+                characters.add(target["stem"])
+            stack.append([target["stem"], x["strength"]])
+        else:
+            if not stack or characters - selected or len(characters)>1:
+                continue
+            title = r.get("title") or r["stem"]
+            points = score(title, terms)
+            if explore and not lock and re.search(r"(?i)\{(?:prompt|tigger|trigger)\}", title):
+                continue
+            def relevance(text):
+                return sum(min(12,len(t)) for t in visual
+                           if (re.search(r"(?<![a-z])"+re.escape(t)+r"(?![a-z])",text.lower())
+                               if t.isascii() else t in text))
+            style_score = 2*relevance(title) + relevance(str(r["params"].get("prompt") or "")[:700]) if visual else 0
+            if not (lock or points or characters or style_score):
+                continue
+            image = preview(Path(r["path"]).with_name(r["stem"]), r.get("preview_name"))
+            rank = (style_score, bool(characters), points, bool(image))
+            ranked.append((rank, dict(title=title, id=r.get("id") or r["stem"], preview=image,
+                stack=stack, includes_character=bool(characters), prompt_start=str(r["params"].get("prompt") or "")[:420])))
+    seen = set()
+    for _, item in sorted(ranked, key=lambda x:x[0], reverse=True):
+        signature = tuple(sorted(name for name, weight in item["stack"]))
+        if signature in seen:
+            continue
+        seen.add(signature)
+        result["recipes"].append(item)
+        if len(result["recipes"]) == limit:
+            break
+    if lock and not ranked:
+        result["error"] = "指定配方无法完整匹配，检查底模、连接、冲突角色和缺失组件，不得自动替换"
+    return result
+
+
+def edition_rows(rows, edition):
+    if edition == "full":
+        return rows
+    def tagged(item):
+        return any(re.search(r"nsfw|r[-_ ]?18|成人向", str(item.get(k) or ""), re.I)
+                   for k in ("title", "stem", "folder", "category", "tags", "aliases", "file_name", "modelName"))
+    return [r for r in rows if not tagged(r) and not any(tagged(x) for x in r.get("loras", []))]
+
+
 def discover(args, paths, home):
     intent = route(args.query, args.previous)
     if args.lock and intent["mode"] == "quick" and re.match("只[換换改]|沿用", args.query):
@@ -855,7 +937,7 @@ def discover(args, paths, home):
     result = dict(intent=intent)
     if re.search("不查(?:任何)?[庫库]|完全自由發揮|完全自由发挥|禁用檢索|禁用检索", args.query):
         return result
-    if intent["mode"] == "revise" and not (args.subject or args.lock or args.eval_lora or args.extra or re.search("素材庫|素材库|收藏|wildcard|raffle", args.query, re.I)):
+    if intent["mode"] == "revise" and not (args.brief or args.subject or args.lock or args.eval_lora or args.extra or re.search("素材庫|素材库|收藏|wildcard|raffle", args.query, re.I)):
         return result
     query = args.query + " " + args.keywords
     rows = []
@@ -880,6 +962,7 @@ def discover(args, paths, home):
             status[source] = "invalid" if "unavailable" in stats else "partial" if stats["errors"] else "ready"
         except (OSError, TypeError, ValueError, AttributeError, KeyError):
             status[source] = "invalid"
+    rows = edition_rows(rows, args.edition)
     if args.show_recipe or args.show_lora:
         return display_plan(rows, args.model, args.show_recipe, args.show_lora)
     card = None
@@ -901,6 +984,15 @@ def discover(args, paths, home):
             result["character_candidates"] = chosen
     if args.reference_source:
         return result
+    if args.brief:
+        independent = args.independent or bool(re.search("独立[创創作主画一]|獨立|另起|全新主题|不接上|不延续|重新构思|重新構思", args.query))
+        brief = writing_brief(rows, args.model, query, card, args.lock,
+                              explore=(args.keywords + " " + args.query) if independent else "")
+        brief["direction"] = shot_direction(args.query, intent, independent)
+        if args.pick_character and not (card or {}).get("candidates"):
+            brief.update(recipes=[], error="指定角色版本未匹配")
+        return dict(intent=intent, sources=status, brief=brief,
+                    character_candidates=result.get("character_candidates", []))
     matches = search(rows, args.model, query, args.limit, args.lock)
     result.update(matches)
     result["review"] = shortlist(result, min(4, args.limit))
@@ -945,6 +1037,7 @@ def discover(args, paths, home):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("query", nargs="?", default="")
+    p.add_argument("--edition", type=str.lower, choices=("full","sfw"))
     p.add_argument("--model", default="Krea 2")
     p.add_argument("--keywords", default="")
     p.add_argument("--lock")
@@ -955,6 +1048,8 @@ def main():
     p.add_argument("--has-reference", action="store_true")
     p.add_argument("--reference-source", help="Local base image model for NAI or MJ")
     p.add_argument("--same-outfit", action="store_true")
+    p.add_argument("--independent", action="store_true", help="Prioritize visual fit for a fresh concept")
+    p.add_argument("--brief", action="store_true")
     p.add_argument("--profile", action="store_true", help="Only show the local character card")
     p.add_argument("--subject", default="", help="Local character or style name")
     p.add_argument("--alias", action="append", default=[])
@@ -997,6 +1092,7 @@ def main():
         except (OSError, ValueError):
             print(json.dumps({"next_action":"repair_preferences"}))
             return
+        args.edition = args.edition or state["edition"]
         if state["first_use"]:
             print(json.dumps(state, ensure_ascii=False))
             return
@@ -1054,7 +1150,7 @@ def main():
         if "intent" not in result:
             print(json.dumps(result, ensure_ascii=False))
             return
-        if not args.reference_source and (result["intent"]["mode"] != "revise" or args.subject or args.public_name or args.dress_id):
+        if not args.brief and not args.reference_source and (result["intent"]["mode"] != "revise" or args.subject or args.public_name or args.dress_id):
             skip = re.search("不查(?:任何)?[庫库]|完全自由發揮|完全自由发挥|禁用檢索|禁用检索", args.query)
             if not skip:
                 result["community"] = community.resolve(args.query, family(args.model),

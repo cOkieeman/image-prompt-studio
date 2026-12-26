@@ -1,6 +1,6 @@
 {
   "name": "image-prompt-studio",
-  "version": "0.8.1",
+  "version": "0.8.4",
   "author": {"name": "cOkieeman"},
   "description": "Plan series, check public catalogs as needed and reuse explicitly connected libraries, draft prompts, explore three concepts, revise numbered versions, and save separate quick and batch presets for MOSS, Krea 2, Anima and NovelAI V5.",
   "skills": "./skills/",

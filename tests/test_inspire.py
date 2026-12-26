@@ -237,3 +237,51 @@ class BaseRouteTests(unittest.TestCase):
         self.assertEqual(route("MJ","K1",None,status="ready")["state"],"need_reference")
         self.assertEqual(route("MJ","K1",None,supplied=True)["state"],"plan_builtin")
         self.assertNotIn("form",route("N1","K1",None))
+
+class WritingBriefTests(unittest.TestCase):
+    def test_local_edit(self):
+        self.assertEqual(studio.route("刚才那张只改成夜里，动作别动。",7)["targets"],[7])
+        self.assertEqual(studio.route("上一张只换光线")["mode"],"revise")
+
+    def test_reject_wrong_character_and_deduplicate(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            def row(name):
+                return dict(stem=name, kind="lora", aliases=[name], category="character",
+                            base_model="Krea 2", path=str(Path(tmp)/name))
+            def recipe(name, subject):
+                return dict(stem=name, kind="recipe", title=name, path=str(Path(tmp)/name),
+                            base_model="Krea 2", params={}, loras=[dict(file_name=subject,strength=.8)])
+            rows=[row("alpha"),row("beta"),recipe("summer","alpha"),recipe("winter","alpha"),
+                  recipe("other","beta"),recipe("missing","absent")]
+            card={"candidates":[{"name":"alpha"}]}
+            result=studio.writing_brief(rows,"K1","winter",card)
+            self.assertEqual([r["title"] for r in result["recipes"]],["winter"])
+            self.assertTrue(studio.writing_brief(rows,"K1","winter",card,"other")["error"])
+            self.assertFalse(studio.writing_brief(rows,"K1","summer",None)["recipes"])
+            self.assertEqual(studio.writing_brief(rows,"K1","winter",card,"summer")["recipes"][0]["title"],"summer")
+
+class DirectionTests(unittest.TestCase):
+    def test_scale_and_revision(self):
+        self.assertIn("轮廓",studio.shot_direction("离她远一点",{}))
+        self.assertIn("局改",studio.shot_direction("只换时间",{"mode":"revise"}))
+        self.assertIn("独立",studio.shot_direction("新主题",{},True))
+
+    def test_reconsider_style(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            rows=[]
+            for key in ("pink", "ink"):
+                rows.append(dict(kind="lora",category="style",stem=key,aliases=[key],base_model="Krea 2",path=str(Path(tmp)/key)))
+                rows.append(dict(kind="recipe",stem=key,title=key,base_model="Krea 2",path=str(Path(tmp)/key),params={},loras=[dict(file_name=key,strength=.3)]))
+            result=studio.writing_brief(rows,"K1","pink ink",None,explore="ink")
+            self.assertEqual(result["recipes"][0]["title"],"ink")
+            self.assertEqual(studio.writing_brief(rows,"K1","ink",None,lock="pink",explore="ink")["recipes"][0]["title"],"pink")
+
+class EditionTests(unittest.TestCase):
+    def test_selected_edition(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            rows=[dict(kind="lora",stem="sample",aliases=["sample"],category="style",base_model="Krea 2",path=str(Path(tmp)/"lora")),
+                  dict(kind="recipe",stem="r",title="NSFW watercolor",base_model="Krea 2",path=str(Path(tmp)/"r"),params={},loras=[dict(file_name="sample",strength=.5)])]
+            for edition,expected in [("full",1),("sfw",0)]:
+                items=studio.edition_rows(rows,edition)
+                brief=studio.writing_brief(items,"K1","watercolor",None,explore="watercolor")
+                self.assertEqual(len(brief["recipes"]),expected)

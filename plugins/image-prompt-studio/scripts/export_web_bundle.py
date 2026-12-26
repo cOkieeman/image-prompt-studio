@@ -57,7 +57,7 @@ def portable_instructions(skill_dir: Path, edition: str) -> str:
         sources = (
             "按需读 [光色](references/visual-light-color.md)、[镜头](references/anime-camera-framing.md)"
             "和 [反推](references/reverse.md)。按 [方案目录](references/catalog.md) 选择已随包提供的规则。"
-            "MOSS 默认 M1，Krea 2 默认 K1，Anima 默认 A2。NAI5 用 [通用写法](references/nai5-web-summary.md)。"
+            "MOSS 默认 M1，Krea 2 默认 K1，Anima 默认 A2，明确要求成人向 Anima 时按目录 A3 加载专项补充。NAI5 用 [通用写法](references/nai5-web-summary.md)。"
             "用户点名缺失方案时说明情况，并提供可用的同模型版本。"
         )
     else:
@@ -149,6 +149,7 @@ PUBLIC_SKILL = {
     'agents/openai.yaml',
     'references/anime-camera-framing.md',
     'references/catalog.md',
+    'references/character-reference.md',
     'references/moss-recaptioner.txt',
     'references/reverse.md',
     'references/visual-light-color.md',

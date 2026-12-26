@@ -116,3 +116,23 @@ class DeliveryRegression(unittest.TestCase):
         for token in ("masterpiece", "gouache", "example_tag"):
             self.assertEqual(len(check([good.replace(token, "other")])), 1)
         self.assertTrue(check([]))
+
+class ShotTests(unittest.TestCase):
+    def test_visible_evidence(self):
+        block = "Low angle, she takes a cup. A wet ring remains."
+        self.assertFalse(studio.check_visual([block], "low angle", "takes a cup", "wet ring"))
+        self.assertEqual(len(studio.check_visual([block],"low angle","takes a cup","wet hand")),1)
+        self.assertTrue(studio.check_visual(["extreme wide shot, close-up portrait"],"extreme wide shot","portrait","wide"))
+
+class EditionTests(unittest.TestCase):
+    def test_edition_independent_of_preferences(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/"preferences.json"
+            self.assertEqual(studio.startup(path)["edition"], "full")
+            studio.edition(path,"sfw")
+            self.assertTrue(studio.startup(path)["first_use"])
+            studio.save_preferences(path,"quick",{"model":"K1"})
+            before=path.read_bytes()
+            self.assertEqual(studio.startup(path)["edition"],"sfw")
+            studio.edition(path,"full")
+            self.assertEqual(path.read_bytes(),before)

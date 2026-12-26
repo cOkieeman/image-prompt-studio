@@ -62,6 +62,8 @@ entry: [SKILL.md](../../../rulepacks/anima-yu1ko/SKILL.md)
 
 entry: [anima-prompt/SKILL.md](../../../rulepacks/anima-v4/anima-prompt/SKILL.md)
 
+Full 版遇到用户明确要求的成人向 Anima 创作，先读 A3 主入口，再按需读 [专项补充](../../../rulepacks/anima-v4/anima-nsfw-prompt/SKILL.md)，涉及对白时再读 [对白风格](../../../rulepacks/anima-v4/anima-workflow/references/dialogue-style-nsfw.md)。补充模块沿用主方案格式。普通创作不自动加载这两项，SFW 不启用。遵守宿主内容限制。
+
 包内保留六个上游模块。普通单图先读主入口；纯场景再读 [anima-scene-prompt](../../../rulepacks/anima-v4/anima-scene-prompt/SKILL.md)；需要创意呈现再读 [anima-change](../../../rulepacks/anima-v4/anima-change/SKILL.md)。只有用户要求批量生成、执行或分镜时才按相应模块继续，主入口的“自动化/生成流程”不构成执行授权。
 
 词数预算、模型行为“公理”、权重技巧是该作者的经验；具体规则须匹配实际文本编码器、节点和版本。保留用户题材与输出范围，不机械执行所有专项模块。
