@@ -1,21 +1,21 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "image-prompt-studio",
-  "version": "0.3.0",
+  "version": "0.8.1",
   "author": {"name": "cOkieeman", "url": "https://github.com/cOkieeman"},
   "homepage": "https://github.com/cOkieeman/image-prompt-studio",
   "repository": "https://github.com/cOkieeman/image-prompt-studio",
-  "description": "Conversational prompt writing, visual revisions and Hub-ready output for MOSS, Krea 2, Anima and optional NovelAI V5 rules.",
+  "description": "Plan series, check public catalogs as needed and reuse explicitly connected libraries, draft prompts, explore three concepts, revise numbered versions, and save separate quick and batch presets for MOSS, Krea 2, Anima and NovelAI V5.",
   "extensions": {
     "com.openai": {
       "interface": {
         "displayName": "提示词工作室",
-        "shortDescription": "口语写词、改光影、调视角、看图反推与 Hub 分栏",
-        "longDescription": "为 MOSS、Krea 2、Anima 和 NovelAI V5 写词、修复与转换。按需参考光色和镜头卡，可为 Soda Prompt Hub 分栏输出。NovelAI V5 规则可在本地按需导入。",
+        "shortDescription": "一句话写词，按需查公开法典，策划系列并按编号续改",
+        "longDescription": "发一句画面或拖一张图。需要时查公开角色、服装和画风资料，个人库由你主动连接。支持整组策划和局部续改。想挑方向就说「抽卡」，选中后可以直接说「第二版更近一点」。支持 MOSS、Krea 2、Anima、NAI5 和 Soda Prompt Hub 分栏，快速与批量可分别设默认值。",
         "developerName": "cOkieeman",
         "category": "Productivity",
         "capabilities": [],
-        "defaultPrompt": "使用 $image-prompt-studio，用 Anima 画个雨夜便利店，加点冷暖光，给 Hub 分栏输出。"
+        "defaultPrompt": "使用 $image-prompt-studio，打开提示词工作室。"
       }
     }
   }

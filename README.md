@@ -1,20 +1,39 @@
 # 提示词工作室 · Image Prompt Studio
 
-在 Codex 和 Antigravity（AGY）里用口语写图像提示词，复制到 Soda Prompt Hub 创作台使用。支持 MOSS、Krea 2、Anima 和按需导入的 NovelAI V5。说清模型和想画的内容，就能直接写词、看图反推、改光影、调视角、修复废图或做跨模型转换。
+发一句画面、一张图，或者把写到一半的词贴过来。工作室用中文和你讨论，给出能直接粘贴的提示词。
+
+## 开场和设置
+
+单独打开时展示六项主要功能。本机首次使用先选一次默认设置，完成后继续原题。新窗口沿用已保存偏好。说“设置”打开 Codex 原生选择，先选快速或批量，再一起调整模型、画幅、输出与每个画面的版数。提交保存，取消保持原值。说“查看当前设置”只查看。
+
+## 公开资料与个人连接
+
+直接发题目就能写词。普通场景不联网，不查磁盘或本机服务。辨认公开角色、特定时期的造型或画风时，先复用已确认的信息，再按需查询 AnimaDex、Krea2 Character Catalog、MOSS-Image Character Catalog 或更衣人偶。只用必要的公开名称，不上传私人资料。要求离线或查不到时仍能写词。
+
+在本机插件里说“连接配方库”并附上目录、“查看连接”或“断开配方库”。连接只对明确指定的来源生效。旧版没有授权记录的路径会保留，默认停用。断开不删除原始资料，旧索引不再参与查询。仅要求 Hub 分栏不会连接服务。网页和便携版没有本地资料时同样可用。
+
+## 从一句话开始
+
+| 你说 | 工作室怎么接 |
+|---|---|
+| ⚡ “MOSS，末班渡轮开走了，码头只剩一辆自行车” | 直接给成稿。 |
+| 🎲 “夏天快结束了，帮我想三个拍法” | 给三个能看出区别的画面，回 `2` 选一个，也可以说“2 的光，3 的机位”。 |
+| 🖼️ “借图一的光、图二的构图，衣服用我的” | 按各张图的用途写成一套词。 |
+| 📦 “同一个码头，清晨、正午、雨夜各写一版” | 三套完整词分别编号。“② 镜头再低些”只改第二版，下一句“再暗一点”接着改它。 |
 
 ## Codex / AGY / Soda Prompt Hub 三端使用速查
 
-| 在哪里用 | 怎么开始 |
-|---|---|
-| Codex | 调用 `$image-prompt-studio`，说“用 Anima 画个雨夜便利店，加点冷暖光”。只想看看玩法时说“菜单”。 |
-| AGY | 让 Agent 读取仓库里的插件技能入口，再直接说“把视角改成俯视回眸”。可附参考图或原提示词。 |
-| Soda Prompt Hub | 在插件或 Agent 预设的对话里说“给 Hub 分栏输出”，然后把各代码块贴到创作台同名字段。 |
+- **Codex** 直接说 `$image-prompt-studio` 加需求。只唤起工作室时显示开场卡。说“查看规则”可查模型方案和可选包。
+- **Antigravity（AGY）** 让 Agent 读取 [技能入口](plugins/image-prompt-studio/skills/image-prompt-studio/SKILL.md)，然后照常发图、写词或接着改。
+- **Soda Prompt Hub** 说“给 Hub 分栏”。ComfyUI 按 **主题与风格 / 正文** 输出，按需补 **负面词 / 后缀与署名**。NovelAI 用 **Base Prompt / Character 1..N / UC**。每栏都能单独复制，说“只改正文”只会拿到需要替换的完整一栏。
 
-也可以说“画面太平，给我三个光色方向”。每个方案用一句话说明画面效果和核心词，回 `1`、`2` 或 `3` 就能出最终提示词。已经确定题材时，可以直接说“同题给 MOSS 和 NAI5 两版”。
+## 快速和批量分别记住
 
-ComfyUI 的输出字段为 **主题与风格 / 正文**，按需补 **负面词 / 后缀与署名**。NovelAI 的输出字段为 **Base Prompt / Character 1..N / UC**，角色提示词按需给出。每栏的代码块可直接复制，ComfyUI 的画幅与参数建议、NovelAI 的画幅与步数建议都放在块外。
+说“查看当前设置”可以查看两套偏好。直接说“以后快速用 Anima，竖版，给 Hub”或“批量默认每题两版”就能分别保存。想临时换比例就说“这次横版”。说“恢复快速默认”可单独重置快速设置。
 
-[插件技能入口](plugins/image-prompt-studio/skills/image-prompt-studio/SKILL.md) · [光色参考卡](plugins/image-prompt-studio/skills/image-prompt-studio/references/visual-light-color.md) · [二次元镜头与画幅卡](plugins/image-prompt-studio/skills/image-prompt-studio/references/anime-camera-framing.md)
+本机插件通过 Python 3.11+ 标准库读写 `~/.image-prompt-studio/preferences.json`。偏好文件只在明确保存或重置时写入，只含模型方案、输出格式、画幅和版数。网页、独立 Skill 包和无法执行脚本的宿主只沿用当前对话偏好。
+
+[光色参考卡](plugins/image-prompt-studio/skills/image-prompt-studio/references/visual-light-color.md) · [二次元镜头与画幅卡](plugins/image-prompt-studio/skills/image-prompt-studio/references/anime-camera-framing.md)
 
 ## 模型与规则
 

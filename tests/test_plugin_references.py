@@ -1,4 +1,5 @@
 import json
+import posixpath
 import re
 import unittest
 from pathlib import Path
@@ -80,6 +81,11 @@ class PluginManifestTests(unittest.TestCase):
 
         self.assertRegex(codex["version"], r"^\d+\.\d+\.\d+$")
         self.assertEqual(codex["version"], portable["version"])
+        interface = codex["interface"]
+        self.assertEqual(interface, portable["extensions"]["com.openai"]["interface"])
+        agent = (SKILL / "agents/openai.yaml").read_text(encoding="utf-8")
+        self.assertIn(interface["defaultPrompt"], agent)
+        self.assertIn("打开提示词工作室", interface["defaultPrompt"])
 
 
 class WebBundleExportTests(unittest.TestCase):
@@ -109,6 +115,8 @@ class WebBundleExportTests(unittest.TestCase):
             self.assertNotIn("import_rulepacks.py", sys_prompt)
             self.assertNotIn("../../../rulepacks", sys_prompt)
             self.assertIn("Soda Prompt Hub", sys_prompt)
+            self.assertIn("01_光色与镜头共享卡.md", sys_prompt)
+            self.assertIn("02_多模型规则精简包.md", sys_prompt)
             shared = files[1].read_text(encoding="utf-8")
             self.assertIn("物理光源与色偏", shared)
             self.assertIn("四维镜头词表", shared)
@@ -132,10 +140,17 @@ class WebBundleExportTests(unittest.TestCase):
                         "image-prompt-studio/references/model-rules.md",
                     },
                 )
+                sfw_entry = archive.read("image-prompt-studio/SKILL.md").decode("utf-8")
+                self.assertIn("references/model-rules.md", sfw_entry)
                 for member in names:
                     content = archive.read(member).decode("utf-8").lower()
                     self.assertNotIn("nsfw", content)
                     self.assertNotIn("hentai", content)
+                    for link in re.findall(r"\]\(([^)]+)\)", content):
+                        url = urlsplit(link)
+                        if url.path and not url.scheme:
+                            target = posixpath.join(posixpath.dirname(member), url.path)
+                            self.assertIn(posixpath.normpath(target), names)
 
             full_zip = Path(temporary) / "image-prompt-studio-skill-full.zip"
             module.export_full_skill_zip(PLUGIN, full_zip)
@@ -147,6 +162,17 @@ class WebBundleExportTests(unittest.TestCase):
                 catalog_text = archive.read("image-prompt-studio/references/catalog.md").decode("utf-8")
                 self.assertNotIn("../../../rulepacks/", catalog_text)
                 self.assertIn("../rulepacks/", catalog_text)
+                full_entry = archive.read("image-prompt-studio/SKILL.md").decode("utf-8")
+                self.assertIn("references/nai5-web-summary.md", full_entry)
+
+            for edition, entry in (("web", sys_prompt), ("sfw", sfw_entry), ("full", full_entry)):
+                with self.subTest(edition=edition):
+                    self.assertIn("接着改", entry)
+                    self.assertIn("看图改词", entry)
+                    self.assertIn("只在当前对话生效", entry)
+                    self.assertNotIn("{quick}", entry)
+                    self.assertNotIn("scripts/studio.py", entry)
+                    self.assertNotIn("import_rulepacks.py", entry)
 
 
 if __name__ == "__main__":

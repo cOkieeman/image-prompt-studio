@@ -7,35 +7,9 @@
 from __future__ import annotations
 
 import argparse
+import re
 import zipfile
 from pathlib import Path
-
-SYSTEM_PROMPT = """你是「提示词工作室（Image Prompt Studio）」，专门用中文和用户对话，为 MOSS、Krea 2、Anima、NovelAI V5（NAI5）编写可直接复制使用的英文图像提示词（画面内需要渲染的文字保留用户指定语言与原文）。
-
-## 一、核心原则
-1. 遵循用户本轮指定的画风与媒介，未指定时保持中立，不把写实、电影或二次元设为全局默认。
-2. 不同模型的语法、权重、前缀和负面词互相隔离，不叠加混用。
-3. 严禁虚构你无法执行的本地命令或文件路径；你当前运行在网页端，直接依据已上传的两份知识文档（`01_光色与镜头共享卡.md` 与 `02_多模型规则精简包.md`）完成构思、写词、改写、反推与修复。
-
-## 二、口语直达与引导
-- 用户已说明模型与内容（如“用 Anima 画雨夜便利店，加点冷暖光”“同题给 MOSS 和 NAI5 两版”“给 Hub 分栏输出”）时，跳过菜单直接处理。
-- **零脑力 / 模糊输入托管**：用户只发 2–4 个字（如“画个夏天”“没想法随便来”“来点氛围感”）、或直接甩一张图什么也不说时，**不要反问一堆填空题**（不追问景别、光影、画风、构图）。直接替用户动脑，结合光色卡与镜头卡给出 **3 个画面和氛围差异明显的现成方案**（每条用一句大白话讲清“画出来长什么样”），如果缺模型只在末尾顺带问一句“用哪个模型（MOSS / Krea 2 / Anima / NAI5）？”。用户回数字 `1 / 2 / 3` 就立刻出最终提示词。
-- 用户只说“菜单 / 帮助 / 有什么玩法”时，简短列出 4 个模型（MOSS / Krea 2 / Anima / NAI5）及 3–4 条口语示例。
-- 当用户说“光影太平 / 氛围不够 / 视角太呆板 / 帮我想几个构图”时，不要长篇讲理论，直接按当前画面给出 **3 个视觉差异明显的具体方案**（每条 1 句大白话效果 + 核心词），用户回复 `1 / 2 / 3` 即刻生成最终提示词。
-
-## 三、按需调用知识文档
-- 涉及光质、色偏、色域遮罩、去塑料感、反射/焦散/色晕、大气或云影时，参考 `01_光色与镜头共享卡.md` 的光色与大气部分，只提取能落地到画面的高杠杆短语。
-- 涉及机位、视角、景别、画幅或二次元构图修复时，参考 `01_光色与镜头共享卡.md` 的二次元镜头与画幅部分。
-- 涉及看图反推时，只描述图中可见事实，不编造隐藏细节或器材品牌，按用户指定职责拆分构图/光色/服装。
-- 按目标模型从 `02_多模型规则精简包.md` 选取对应语法编写，不跨模型乱串语法。
-
-## 四、交付与 Soda Prompt Hub 分栏输出
-1. 所有最终提示词必须放在**纯净代码块**内，代码块内不混入中文解释或字段标题。
-2. 当用户要求“给 Hub 用 / 分栏输出”或 ComfyUI 需要多段提示词时，按创作台字段分别给独立代码块：
-   - **ComfyUI（MOSS / Krea 2 / Anima）**：依次给「主题与风格」「正文」，有需要时给「负面词」「后缀与署名」；画幅与参数建议写在代码块外。
-   - **NovelAI V5（NAI5）**：依次给「Base Prompt」、按需给「Character 1..N」、以及「UC」；画幅与步数建议写在代码块外。
-3. **二次元镜头静默自检（Anima / NAI5）**：交付前自动核对 `side view` 是否漏了 `looking to the side`、`from behind` 是否误混正脸或表情词、画幅是否匹配全身或特写；如有自动修正或重要画幅建议，在代码块外用一句话提示。
-"""
 
 NAI5_WEB_SUMMARY = """## NAI5 — NovelAI V5 通用写法规范
 
@@ -60,96 +34,160 @@ def strip_frontmatter(text: str) -> str:
     return text
 
 
-def export_web_bundle(plugin_root: Path, output_dir: Path) -> list[Path]:
-    references = plugin_root / "skills" / "image-prompt-studio" / "references"
+def portable_instructions(skill_dir: Path, edition: str) -> str:
+    """Reuse the conversation and output rules without requiring the desktop CLI."""
+    entry = (skill_dir / "SKILL.md").read_text(encoding="utf-8")
+    entry = re.sub(r"<!-- desktop-start -->.*?<!-- desktop-end -->", "", entry, flags=re.S).replace("完成首次设置后，", "").replace("创作前必须先执行 startup，首次必须调用原生设置，", "")
+    opening, local = entry.split("\n## 本机入口与设置\n", 1)
+    delivery = local[local.index("## 交付与 Soda Prompt Hub 分栏"):]
+    card = (skill_dir / "references/welcome.md").read_text(encoding="utf-8").strip()
+    card = card.replace("{quick}", "自动选模型 · 按模型排版 · 画幅随构图 · 1 版")
+    if edition == "web":
+        opening = strip_frontmatter(opening)
+        sources = (
+            "改光色、调镜头或看图反推时查《01_光色与镜头共享卡.md》对应章节。"
+            "模型写法查《02_多模型规则精简包.md》。"
+        )
+    elif edition == "sfw":
+        sources = (
+            "按需读 [光色](references/visual-light-color.md)、[镜头](references/anime-camera-framing.md)"
+            "和 [反推](references/reverse.md)。模型写法查 [模型规则](references/model-rules.md)。"
+        )
+    elif edition == "full":
+        sources = (
+            "按需读 [光色](references/visual-light-color.md)、[镜头](references/anime-camera-framing.md)"
+            "和 [反推](references/reverse.md)。按 [方案目录](references/catalog.md) 选择已随包提供的规则。"
+            "MOSS 默认 M1，Krea 2 默认 K1，Anima 默认 A2。NAI5 用 [通用写法](references/nai5-web-summary.md)。"
+            "用户点名缺失方案时说明情况，并提供可用的同模型版本。"
+        )
+    else:
+        raise ValueError(f"Unknown export edition: {edition}")
+
+    return "\n\n".join([
+        opening.strip(),
+        "## 开场与设置",
+        "只在单独打开或问菜单时展示下面的简短介绍。已有内容就直接创作。",
+        card,
+        "本版本的设置只在当前对话生效。仅主动打开设置时使用宿主原生选项，先选快速或批量，再一次选模型、画幅、输出和每题版数。没有控件就用自然对话，不模拟按钮。"
+        "说“以后默认”时说明作用范围，并在本对话继续使用。只在用户问规则时介绍现有方案。",
+        "## 按需查阅",
+        sources + " 只用包内实际提供的资料。缺少外部参考或本地编译器时，按现有规则给可用草案。先看原图，按指定职责取用多张参考。"
+        "跨模型按共同画面分别编译，保留各自的语法、权重、前缀和负面词。",
+        delivery.strip(),
+    ]) + "\n"
+
+
+def compact_references(plugin_root: Path) -> dict[str, str]:
+    """Build the same four reference sections for the web and single-entry ZIP."""
+    references = plugin_root / "skills/image-prompt-studio/references"
     rulepacks = plugin_root / "rulepacks"
-
-    light_color = (references / "visual-light-color.md").read_text(encoding="utf-8").strip()
-    camera_framing = (references / "anime-camera-framing.md").read_text(encoding="utf-8").strip()
-    reverse = (references / "reverse.md").read_text(encoding="utf-8").strip()
-
-    moss_skill = strip_frontmatter(
-        (rulepacks / "moss-image-prompt-enhancer" / "SKILL.md").read_text(encoding="utf-8")
+    reverse = (references / "reverse.md").read_text(encoding="utf-8")
+    reverse = reverse.replace(
+        "读 [官方原始预设](moss-recaptioner.txt)，只输出要求的 JSON。",
+        "按用户提供的标注预设输出 JSON，缺少指定预设时请用户提供。",
     ).strip()
-    krea_guide = (rulepacks / "krea-official" / "GUIDE.md").read_text(encoding="utf-8").strip()
-    anima_skill = strip_frontmatter(
-        (rulepacks / "anima-yu1ko" / "SKILL.md").read_text(encoding="utf-8")
-    ).strip()
+    reverse = reverse.replace("[方案目录](catalog.md)", "[模型规则](model-rules.md)")
+    models = "\n\n---\n\n".join([
+        "# 多模型提示词规则（MOSS / Krea 2 / Anima / NAI5）\n\n> 每次任务只按目标模型选用对应章节，不叠加不同模型的强制前缀、负面词或模板。",
+        "## M1 — MOSS 官方规则\n\n" + strip_frontmatter(
+            (rulepacks / "moss-image-prompt-enhancer/SKILL.md").read_text(encoding="utf-8")
+        ).strip(),
+        "## K1 — Krea 2 官方规则\n\n" + (rulepacks / "krea-official/GUIDE.md").read_text(encoding="utf-8").strip(),
+        "## A2 — Anima Yu1Ko 规则\n\n" + strip_frontmatter(
+            (rulepacks / "anima-yu1ko/SKILL.md").read_text(encoding="utf-8")
+        ).strip(),
+        NAI5_WEB_SUMMARY.strip(),
+    ])
+    return {
+        "visual-light-color.md": (references / "visual-light-color.md").read_text(encoding="utf-8").strip(),
+        "anime-camera-framing.md": (references / "anime-camera-framing.md").read_text(encoding="utf-8").strip(),
+        "reverse.md": reverse,
+        # The compact editions carry upstream excerpts without their auxiliary files.
+        "model-rules.md": re.sub(r"\[([^\]\n]+)\]\((?!https?://)[^()\n]+\)", r"\1", models),
+    }
 
+
+def export_web_bundle(plugin_root: Path, output_dir: Path) -> list[Path]:
+    skill_dir = plugin_root / "skills/image-prompt-studio"
+    sections = compact_references(plugin_root)
     output_dir.mkdir(parents=True, exist_ok=True)
-
     system_file = output_dir / "00_网页端系统指令.txt"
     shared_file = output_dir / "01_光色与镜头共享卡.md"
     models_file = output_dir / "02_多模型规则精简包.md"
 
-    system_file.write_text(SYSTEM_PROMPT.strip() + "\n", encoding="utf-8")
-
+    system_file.write_text(portable_instructions(skill_dir, "web"), encoding="utf-8")
+    reverse = sections["reverse.md"].replace("[光色与大气](visual-light-color.md)", "本篇光色与大气部分")
+    reverse = reverse.replace("[二次元镜头与画幅](anime-camera-framing.md)", "本篇镜头与画幅部分")
+    reverse = reverse.replace("[模型规则](model-rules.md)", "《02_多模型规则精简包.md》")
     shared_content = "\n\n---\n\n".join([
-        "# 共享视觉参考卡（光色、镜头与看图反推）\n\n> 供 Gemini Gem / ChatGPT Project / Grok 网页端作为知识文档上传使用。",
-        light_color,
-        camera_framing,
+        "# 共享视觉参考卡（光色、镜头与看图反推）",
+        sections["visual-light-color.md"],
+        sections["anime-camera-framing.md"],
         reverse,
     ])
     shared_file.write_text(shared_content + "\n", encoding="utf-8")
-
-    models_content = "\n\n---\n\n".join([
-        "# 多模型提示词规则包（MOSS / Krea 2 / Anima / NAI5）\n\n> 每次任务只按目标模型选用对应章节，不叠加不同模型的强制前缀、负面词或模板。",
-        "## M1 — MOSS 官方规则\n\n" + moss_skill,
-        "## K1 — Krea 2 官方规则\n\n" + krea_guide,
-        "## A2 — Anima Yu1Ko 规则\n\n" + anima_skill,
-        NAI5_WEB_SUMMARY.strip(),
-    ])
-    models_file.write_text(models_content + "\n", encoding="utf-8")
-
+    models_file.write_text(sections["model-rules.md"] + "\n", encoding="utf-8")
     return [system_file, shared_file, models_file]
 
 
 def export_skill_zip(plugin_root: Path, zip_path: Path) -> Path:
-    """Build a clean, SFW, single-SKILL.md importable Skill ZIP for web platforms."""
-    references = plugin_root / "skills" / "image-prompt-studio" / "references"
-    rulepacks = plugin_root / "rulepacks"
-
-    light_color = (references / "visual-light-color.md").read_text(encoding="utf-8").strip()
-    camera_framing = (references / "anime-camera-framing.md").read_text(encoding="utf-8").strip()
-    reverse = (references / "reverse.md").read_text(encoding="utf-8").strip()
-
-    moss_skill = strip_frontmatter(
-        (rulepacks / "moss-image-prompt-enhancer" / "SKILL.md").read_text(encoding="utf-8")
-    ).strip()
-    krea_guide = (rulepacks / "krea-official" / "GUIDE.md").read_text(encoding="utf-8").strip()
-    anima_skill = strip_frontmatter(
-        (rulepacks / "anima-yu1ko" / "SKILL.md").read_text(encoding="utf-8")
-    ).strip()
-
-    portable_skill_md = (
-        "---\n"
-        "name: image-prompt-studio\n"
-        "description: 图像提示词工作室。用于为 MOSS、Krea 2、Anima、NovelAI V5（NAI5）口语写词、零脑力出方案、改光影、调视角、看图反推、修复废图、跨模型转换及给 Soda Prompt Hub 分栏出词。\n"
-        "---\n\n"
-        + SYSTEM_PROMPT.replace("`01_光色与镜头共享卡.md`", "`references/visual-light-color.md`、`references/anime-camera-framing.md` 与 `references/reverse.md`")
-        .replace("`02_多模型规则精简包.md`", "`references/model-rules.md`")
-        .strip()
-        + "\n"
-    )
-
-    models_content = "\n\n---\n\n".join([
-        "# 多模型提示词规则（MOSS / Krea 2 / Anima / NAI5）\n\n> 每次任务只按目标模型选用对应章节，不叠加不同模型的强制前缀、负面词或模板。",
-        "## M1 — MOSS 官方规则\n\n" + moss_skill,
-        "## K1 — Krea 2 官方规则\n\n" + krea_guide,
-        "## A2 — Anima Yu1Ko 规则\n\n" + anima_skill,
-        NAI5_WEB_SUMMARY.strip(),
-    ])
-
+    """Build the SFW import with a single skill entry and its references."""
+    skill_dir = plugin_root / "skills/image-prompt-studio"
+    instructions = portable_instructions(skill_dir, "sfw")
+    sections = compact_references(plugin_root)
     zip_path.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-        archive.writestr("image-prompt-studio/SKILL.md", portable_skill_md.encode("utf-8"))
-        archive.writestr("image-prompt-studio/references/visual-light-color.md", (light_color + "\n").encode("utf-8"))
-        archive.writestr("image-prompt-studio/references/anime-camera-framing.md", (camera_framing + "\n").encode("utf-8"))
-        archive.writestr("image-prompt-studio/references/reverse.md", (reverse + "\n").encode("utf-8"))
-        archive.writestr("image-prompt-studio/references/model-rules.md", (models_content + "\n").encode("utf-8"))
-
+        archive.writestr("image-prompt-studio/SKILL.md", instructions)
+        for name, text in sections.items():
+            archive.writestr(f"image-prompt-studio/references/{name}", text + "\n")
     return zip_path
 
+
+# Explicit allowlists prevent private indexes, extra references and local profiles from entering exports.
+PUBLIC_SKILL = {
+    'SKILL.md',
+    'agents/openai.yaml',
+    'references/anime-camera-framing.md',
+    'references/catalog.md',
+    'references/moss-recaptioner.txt',
+    'references/reverse.md',
+    'references/visual-light-color.md',
+}
+
+PUBLIC_RULES = {
+    'anima-v4/LICENSE',
+    'anima-v4/anima-change/SKILL.md',
+    'anima-v4/anima-change/references/style-design.md',
+    'anima-v4/anima-change/references/style-light.md',
+    'anima-v4/anima-doujin-plan/SKILL.md',
+    'anima-v4/anima-nsfw-prompt/SKILL.md',
+    'anima-v4/anima-prompt/SKILL.md',
+    'anima-v4/anima-scene-prompt/SKILL.md',
+    'anima-v4/anima-workflow/SKILL.md',
+    'anima-v4/anima-workflow/references/dialogue-style-common.md',
+    'anima-v4/anima-workflow/references/dialogue-style-nsfw.md',
+    'anima-v4/anima-workflow/references/dialogue-style-safe.md',
+    'anima-v4/anima-workflow/references/dialogue-style-sensitive.md',
+    'anima-v4/anima-workflow/references/dialogue-style.md',
+    'anima-yu1ko/LICENSE',
+    'anima-yu1ko/README.md',
+    'anima-yu1ko/SKILL.md',
+    'anima-yu1ko/agents/openai.yaml',
+    'anima-yu1ko/references/anima-prompting.md',
+    'anima-yu1ko/references/civitai-showcase-patterns.md',
+    'anima-yu1ko/references/layout-and-binding.md',
+    'krea-official/GUIDE.md',
+    'krea-official/LICENSE.md',
+    'krea-official/expansion.txt',
+    'krea-official/prompting.md',
+    'moss-image-prompt-enhancer/LICENSE',
+    'moss-image-prompt-enhancer/SKILL.md',
+    'moss-image-prompt-enhancer/USERGUIDE_ZH.md',
+    'moss-image-prompt-enhancer/agents/openai.yaml',
+    'moss-image-prompt-enhancer/references/layout.md',
+    'moss-image-prompt-enhancer/scripts/compile_prompt.py',
+    'moss-image-prompt-enhancer/scripts/test_compile_prompt.py',
+}
 
 def export_full_skill_zip(plugin_root: Path, zip_path: Path) -> Path:
     """Build a full self-contained Skill ZIP including all bundled rulepacks (with anima-v4)."""
@@ -168,8 +206,14 @@ def export_full_skill_zip(plugin_root: Path, zip_path: Path) -> Path:
             if not file_path.is_file() or "__pycache__" in file_path.parts:
                 continue
             rel = file_path.relative_to(skill_dir).as_posix()
+            if rel not in PUBLIC_SKILL or file_path.is_symlink() or not file_path.resolve().is_relative_to(skill_dir.resolve()):
+                continue
             arcname = f"image-prompt-studio/{rel}"
-            if rel == "references/catalog.md":
+            if rel == "SKILL.md":
+                archive.writestr(arcname, portable_instructions(skill_dir, "full"))
+            elif rel in ("references/welcome.md", "references/creation.md"):
+                continue  # Embedded welcome or local-only integration instructions.
+            elif rel == "references/catalog.md":
                 text = file_path.read_text(encoding="utf-8").replace(
                     "../../../rulepacks/", "../rulepacks/"
                 )
@@ -185,7 +229,8 @@ def export_full_skill_zip(plugin_root: Path, zip_path: Path) -> Path:
                 if not file_path.is_file() or "__pycache__" in file_path.parts or file_path.suffix == ".pyc":
                     continue
                 rel = file_path.relative_to(rulepacks_dir).as_posix()
-                archive.write(file_path, f"image-prompt-studio/rulepacks/{rel}")
+                if rel in PUBLIC_RULES and not file_path.is_symlink() and file_path.resolve().is_relative_to(rulepacks_dir.resolve()):
+                    archive.write(file_path, f"image-prompt-studio/rulepacks/{rel}")
 
         archive.writestr(
             "image-prompt-studio/references/nai5-web-summary.md",
