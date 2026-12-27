@@ -143,3 +143,69 @@ class CreativeTests(unittest.TestCase):
         out=self.root/"travel.md"
         self.call("export",str(out))
         self.assertEqual([r["text"] for r in self.call("preview",str(out))["entries"]],["留白"])
+
+    def test_web_fence_at_start(self):
+        file = self.root/"copy.md"
+        data = dict(schema="image-prompt-studio/1", entries=[dict(kind="prefer",text="留白")])
+        for fence in ("~~~", chr(96)*3):
+            file.write_text(f"{fence}json\n{json.dumps(data)}\n{fence}",encoding="utf8")
+            self.assertEqual(self.call("preview",str(file))["entries"],data["entries"])
+
+    def test_import_keeps_votes_linked(self):
+        self.call("on")
+        idea = dict(kind="idea", text="雨后收摊")
+        self.call("add",stdin=idea)
+        key = self.call("list")["entries"][0]["id"]
+        vote = dict(kind="like", source="prompt", aspect="色彩", text="橘红", work=key)
+        self.call("add",stdin=vote)
+        file = self.root/"notes.json"
+        self.call("export",str(file))
+        self.call("clear","--confirm")
+        self.call("on")
+        self.call("add",stdin=idea)
+        self.call("import",str(file))
+        current = self.call("recall")["recent"][0]["id"]
+        self.call("add",stdin=dict(vote,work=current))
+        self.assertFalse(self.call("recall")["tentative"])
+        self.assertEqual(self.call("import",str(file))["changed"],0)
+
+    def test_explicit_preference_over_generic_votes(self):
+        self.call("on")
+        vote = dict(kind="like",source="image",work="01",aspect="点色",text="橘红")
+        self.call("add",stdin=[vote,dict(vote,work="02"),
+                  dict(kind="avoid",subject="甲",aspect="点色",text="橘红")])
+        self.assertFalse(self.call("recall","--subject","甲")["tentative"])
+        self.assertTrue(self.call("recall","--subject","乙")["tentative"])
+
+    def test_series_role_is_local(self):
+        self.call("on")
+        self.call("add",stdin=dict(kind="idea",subject="甲",series="雪夜",role="掌柜",text="打烊"))
+        self.assertFalse(self.call("recall","--subject","甲","--series","夏日")["confirmed"])
+        self.assertEqual(self.call("recall","--subject","甲","--series","雪夜")["confirmed"][0]["text"],"掌柜")
+
+    def test_compare_accepts_same_input_as_add(self):
+        self.call("on")
+        row = dict(kind="idea",subject="乙",role="裁缝",text="量尺寸")
+        self.assertFalse(self.call("compare",stdin=row)["suggest_change"])
+        self.call("add",stdin=row)
+        self.assertTrue(self.call("compare",stdin=row)["suggest_change"])
+
+    def test_legacy_notes_survive_unrelated_write(self):
+        self.call("on")
+        file = self.home/"creative-notes.json"
+        row = dict(kind="idea",text="这次只画雪",id="123456789abc")
+        file.write_text(json.dumps(dict(schema="image-prompt-studio/1",entries=[row])),encoding="utf8")
+        self.assertFalse(self.call("recall")["recent"])
+        self.call("add",stdin=dict(kind="idea",text="夏天"))
+        self.assertIn(row,json.loads(file.read_text(encoding="utf8"))["entries"])
+        out = self.root/"export.json"
+        self.assertEqual(self.call("export",str(out))["exported"],1)
+
+    def test_forget_does_not_revive_old_vote(self):
+        self.call("on")
+        file = self.home/"creative-notes.json"
+        row = dict(kind="like", source="image", aspect="点色", work="01", text="橘红", id="111111111111")
+        entries = [row, dict(row,text="一点橘红",id="222222222222"),dict(row,work="02",id="333333333333")]
+        file.write_text(json.dumps(dict(schema="image-prompt-studio/1", entries=entries)),encoding="utf8")
+        self.call("forget","222222222222")
+        self.assertEqual(self.call("list")["entries"],entries[2:])

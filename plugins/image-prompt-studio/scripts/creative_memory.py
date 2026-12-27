@@ -44,6 +44,10 @@ def vote_key(row):
     return scope + (row.get("source", "unknown"), norm(row.get("aspect", row["text"])))
 
 
+def vote_slot(row):
+    return vote_key(row) + (norm(row["work"]),)
+
+
 def validate(raw):
     if not isinstance(raw, dict) or set(raw) - FIELDS or raw.get("kind") not in KINDS:
         raise ValueError("不支持的档案字段或类型")
@@ -69,22 +73,24 @@ def validate(raw):
     return row
 
 
-def decode(data):
+def decode(data, *, raw=False):
     if not isinstance(data,dict) or data.get("schema") != SCHEMA or not isinstance(data.get("entries"),list):
         raise ValueError("无法识别档案")
     rows = [validate(r) for r in data["entries"]]
     if len(rows)>5000:
         raise ValueError("最多 5000 条，请先整理")
+    if raw:
+        return rows
     rows = [r for r in rows if not temporary(r)]
     # Older archives can contain several phrasings of one vote.
-    latest = {vote_key(r) + (norm(r["work"]),): r for r in rows if r["kind"] in VOTES}
+    latest = {vote_slot(r): r for r in rows if r["kind"] in VOTES}
     return [r for r in rows if r["kind"] not in VOTES or
-            latest[vote_key(r) + (norm(r["work"]),)] is r]
+            latest[vote_slot(r)] is r]
 
 
-def read_rows(home):
+def read_rows(home, *, raw=False):
     try:
-        rows = decode(json.loads((home/"creative-notes.json").read_text(encoding="utf8")))
+        rows = decode(json.loads((home/"creative-notes.json").read_text(encoding="utf8")), raw=raw)
     except FileNotFoundError:
         return []
     if len({r.get("id") for r in rows if r.get("id")}) != len(rows):
@@ -113,9 +119,10 @@ def recall(home, subject="", model="", series=""):
                 votes[vote_key(row)][norm(row["work"])] = row
         else:
             active[(kind if kind not in ("prefer","avoid") else "preference",key)] = row
+    explicit = {scope_key[-1] for kind, scope_key in active if kind == "preference"}
     learned = []
     for key, works in votes.items():
-        if ("preference",key[:-2] + key[-1:]) in active:
+        if key[-1] in explicit:
             continue
         items = list(works.values())
         if len(items)>=2 and len({(r["kind"],norm(r["text"])) for r in items})==1:
@@ -126,11 +133,20 @@ def recall(home, subject="", model="", series=""):
     return dict(recent=recent[-12:],confirmed=pinned + confirmed[-24:],tentative=learned[-8:])
 
 
+def split_role(item):
+    if not isinstance(item, dict) or "role" not in item:
+        return validate(item), None
+    item = item.copy()
+    role = item.pop("role")
+    row = validate(item)
+    if row["kind"] != "idea" or not row.get("subject"):
+        raise ValueError("身份需要角色名和创意摘要")
+    scope = {key: row[key] for key in ("subject", "series") if key in row}
+    return row, validate(dict(kind="character", aspect="身份", text=role, **scope))
+
+
 def compare(notes, draft):
-    if isinstance(draft, dict):
-        draft = draft.copy()
-        draft.pop("role", None)
-    draft = validate(draft)
+    draft, _ = split_role(draft)
     if draft["kind"] != "idea":
         raise ValueError("只比较创意摘要")
     matches = []
@@ -144,26 +160,41 @@ def compare(notes, draft):
 def merge(rows, incoming):
     def identity(r):
         return tuple(sorted((k,v) for k,v in r.items() if k!="id"))
-    known = {identity(r) for r in rows}
+    # Resolve references to imported ideas before applying feedback, even
+    # when the archive puts votes first or the idea already exists locally.
+    entries = []
     for item in incoming:
-        if isinstance(item, dict) and "role" in item:
-            item = item.copy()
-            role = item.pop("role")
-            if item.get("kind") != "idea" or not item.get("subject"):
-                raise ValueError("身份需要角色名和创意摘要")
-            if not temporary(validate(item)):
-                merge(rows, [dict(kind="character", subject=item["subject"],
-                                  aspect="身份", text=role)])
-                known = {identity(r) for r in rows}
-        row = validate(item)
+        row, character = split_role(item)
         if temporary(row):
             continue
+        if character and not temporary(character):
+            entries.append(character)
+        entries.append(row)
+    local = {identity(r): r["id"] for r in rows if r["kind"] == "idea"}
+    remap = {}
+    for row in entries:
+        if row["kind"] != "idea":
+            continue
+        key = identity(row)
+        if key not in local:
+            local[key] = uuid.uuid4().hex[:12]
+            rows.append(dict(row, id=local[key]))
+        if "id" in row:
+            if row["id"] in remap and remap[row["id"]] != local[key]:
+                raise ValueError("作品编号重复")
+            remap[row["id"]] = local[key]
+    known = {identity(r) for r in rows}
+    for row in entries:
+        if row["kind"] == "idea":
+            continue
+        if row.get("work") in remap:
+            row["work"] = remap[row["work"]]
         row.pop("id",None)
         key = identity(row)
         if key not in known:
             if row["kind"] in VOTES:
                 rows[:] = [r for r in rows if not (r["kind"] in VOTES and
-                    vote_key(r) == vote_key(row) and norm(r["work"]) == norm(row["work"]))]
+                    vote_slot(r) == vote_slot(row))]
                 known = {identity(r) for r in rows}
             if row.get("aspect") and row["kind"] in ("prefer","avoid","character","series","lesson"):
                 group = ("prefer","avoid") if row["kind"] in ("prefer","avoid") else (row["kind"],)
@@ -181,7 +212,9 @@ def portable(file):
         raise ValueError("档案过大")
     text = file.read_text(encoding="utf-8-sig")
     if file.suffix.lower()==".md":
-        text = text.split("\n~~~json\n",1)[-1].split("\n~~~",1)[0]
+        fence = re.search(r"(?ims)^[ \t]*(~~~|\x60{3})json[ \t]*\n(.*?)\n[ \t]*\1[ \t]*$", text)
+        if fence:
+            text = fence.group(2)
     return decode(json.loads(text))
 
 
@@ -196,7 +229,7 @@ def run(a,home):
     if op=="compare":
         if not flag.is_file():
             return dict(enabled=False)
-        draft = validate(json.load(sys.stdin))
+        draft, _ = split_role(json.load(sys.stdin))
         return compare(recall(home,draft.get("subject",""),draft.get("model",""),draft.get("series","")),draft)
     if op=="recall":
         return recall(home,a.subject,a.model,a.series)
@@ -230,10 +263,15 @@ def run(a,home):
             return dict(cleared=True,enabled=False)
         if not flag.is_file():
             return dict(enabled=False)
-        rows = read_rows(home)
+        rows = read_rows(home, raw=True)
         before = {r["id"] for r in rows}
         if op=="forget":
-            rows = [r for r in rows if r["id"]!=a.id]
+            target = next((r for r in rows if r["id"] == a.id), None)
+            if target and target["kind"] in VOTES:
+                # Older files can hide earlier phrasings behind the visible vote.
+                rows = [r for r in rows if r["kind"] not in VOTES or vote_slot(r) != vote_slot(target)]
+            else:
+                rows = [r for r in rows if r["id"] != a.id]
         else:
             incoming = portable(a.file) if op=="import" else json.load(sys.stdin)
 
